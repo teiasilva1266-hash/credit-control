@@ -11,6 +11,6 @@ export function forecastRanges(months:ForecastMonth[]){
  return ranges;
 }
 export function nextDueRows(rows:any[]){
- const seen=new Set<string>();
- return [...rows].sort((a,b)=>a.due.localeCompare(b.due)||a.number-b.number).filter(p=>{if(seen.has(p.l.id))return false;seen.add(p.l.id);return true}).map(p=>({...p,finalDue:p.l.mode==='Só Juros'?'':p.l.installments.map((i:any)=>i.due).sort().at(-1)}));
+ // Preserve all pending installments; deduplicating by contract hides overdue rows.
+ return [...rows].filter(p=>p.amount>p.paid).sort((a,b)=>a.due.localeCompare(b.due)||a.number-b.number).map(p=>({...p,finalDue:p.l.mode==='Só Juros'?'':p.l.installments.map((i:any)=>i.due).sort().at(-1)}));
 }
