@@ -15,4 +15,4 @@ jobs:
         with:
           node-version: '22.16.0'
       - name: Run isolated audit regression tests
-        run: node --experimental-strip-types --test tests/audit-regression.test.mjs
+        run: node --experimental-transform-types --test tests/audit-regression.test.mjs
