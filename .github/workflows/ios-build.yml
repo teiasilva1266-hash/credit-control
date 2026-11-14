@@ -1,0 +1,59 @@
+name: YouTube Life iOS build
+
+on:
+  push:
+    branches:
+      - youtube-life-ios-build
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: youtube-life-ios-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Build device archive without signing
+        run: |
+          set -o pipefail
+          mkdir -p build
+          xcodebuild -version
+          xcodebuild -project YouTubeLife.xcodeproj -scheme YouTubeLife -configuration Release -destination 'generic/platform=iOS' -archivePath build/YouTubeLife.xcarchive CODE_SIGNING_ALLOWED=NO archive 2>&1 | tee build/archive.log
+      - name: Test on available iPhone simulator
+        run: |
+          set -o pipefail
+          xcrun simctl list devices available --json > build/simulators.json
+          simulator_id=$(python3 - <<'PY'
+          import json
+          data = json.load(open('build/simulators.json'))
+          choices = [d for runtime, devices in data['devices'].items() if 'iOS' in runtime for d in devices if d.get('isAvailable') and d['name'].startswith('iPhone')]
+          if not choices:
+              raise SystemExit('No available iPhone simulator')
+          print(choices[0]['udid'])
+          PY
+          )
+          xcodebuild -project YouTubeLife.xcodeproj -scheme YouTubeLife -configuration Debug -destination "platform=iOS Simulator,id=$simulator_id" -resultBundlePath build/Tests.xcresult CODE_SIGNING_ALLOWED=NO test 2>&1 | tee build/tests.log
+      - name: Package unsigned app for later Apple signing
+        run: |
+          mkdir -p build/package/Payload
+          cp -R build/YouTubeLife.xcarchive/Products/Applications/YouTubeLife.app build/package/Payload/
+          cd build/package
+          /usr/bin/zip -qry ../YouTube-Life-iPhone-NAO-ASSINADO.ipa Payload
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: YouTube-Life-iOS-build
+          path: |
+            build/*.ipa
+            build/*.log
+            build/Tests.xcresult
+          retention-days: 3
+          if-no-files-found: warn
