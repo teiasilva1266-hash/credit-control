@@ -1,6 +1,8 @@
 export class ApiError extends Error{constructor(message:string,public status=0,public latest:any=null){super(message)}}
 export async function readApiJson(response:Response){
- if(response.status===401||response.status===403||response.redirected)throw new ApiError('Sua sessão precisa ser renovada. Entre novamente na mesma conta para continuar.',response.status===403?403:401);
+ if(response.redirected)throw new ApiError('Redirecionamento inesperado do servidor. Verifique o destino antes de repetir a operação.',response.status || 502);
+ if(response.status===401)throw new ApiError('Sua sessão não está válida. Entre novamente na mesma conta para continuar.',401);
+ if(response.status===403)throw new ApiError('Acesso negado. Sua conta não tem permissão para esta operação ou a origem foi recusada.',403);
  const raw=await response.text();let value:any;
  try{value=JSON.parse(raw)}catch{throw new ApiError('O servidor não respondeu corretamente. Não foi possível confirmar a operação; tente novamente em instantes.',response.status>=400?response.status:502)}
  if(!value||typeof value!=='object'||Array.isArray(value))throw new ApiError('Resposta incompleta do servidor. Tente novamente em instantes.',502);
