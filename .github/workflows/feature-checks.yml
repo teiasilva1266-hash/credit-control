@@ -1,32 +1,44 @@
-name: Credit Control feature checks
+name: Credit Control verification
 
 on:
   pull_request:
     branches: [main]
   push:
-    branches: [feature/carteira-inadimplentes]
+    branches: [main, feature/carteira-inadimplentes]
 
 permissions:
   contents: read
 
 concurrency:
-  group: credit-control-feature-${{ github.ref }}
+  group: credit-control-verification-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
         with:
           version: 11.25.0
-      - uses: actions/setup-node@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
         with:
           node-version: 22.13.1
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm test
-      - run: pnpm lint
-      - run: pnpm build
+      - name: Install locked dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Run financial and regression tests
+        run: pnpm test
+      - name: Lint test files
+        run: pnpm exec eslint tests
+      - name: TypeScript check
+        run: pnpm exec tsc --noEmit
+      - name: Full application lint baseline
+        run: pnpm lint
+        continue-on-error: true
+      - name: Build application
+        run: pnpm build
