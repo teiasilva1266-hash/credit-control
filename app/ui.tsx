@@ -27,7 +27,7 @@ import {readApiJson,accountResult,saveAccount} from '../lib/api-client';
 import {reversalProblem} from '../lib/payment-reversal';
 import {QuickClientSearch,ClientOverview,Receipt,ActivityHistory,BackupStatus} from './customer-tools';
 const brl=(v:number)=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(v/100),dt=(s:string)=>s?.split('-').reverse().join('/')||'—';
-const icons=[LayoutDashboard,Users,HandCoins,CreditCard,Handshake,ChartNoAxesColumn,Sparkles,ShieldCheck,History,TriangleAlert];
+const icons=[LayoutDashboard,Users,HandCoins,CreditCard,Handshake,ChartNoAxesColumn,Sparkles,ShieldCheck,History,TriangleAlert,Archive];
 const alphabetical=new Intl.Collator('pt-BR',{sensitivity:'base',numeric:true});
 const compareNames=(a:string,b:string)=>alphabetical.compare((a||'').trim(),(b||'').trim());
 const menus=['Painel','Clientes','Empréstimos','Pagamentos','Acordos','Relatórios','Assistente','Backups','Histórico','Agente de recuperação','Clientes Inadimplentes'];
