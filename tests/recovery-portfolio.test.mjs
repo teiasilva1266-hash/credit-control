@@ -76,5 +76,5 @@ test('a client that was already blocked remains blocked after archive and restor
  apply(data,{type:'archiveRecoveryClient',clientId:'late',confirmation:'ARQUIVAR'});
  apply(data,{type:'restoreRecoveryClient',clientId:'late',confirmation:'RESTAURAR'});
  assert.equal(data.clients.find(c=>c.id==='late').status,'Bloqueado');
- assert.throws(()=>apply(data,{type:'loan',loan:{clientId:'late',principal:10000,rate:5,n:2,start:'2025-01-10',period:'Mensal'}}),/ativo/);
+ assert.throws(()=>apply(data,{type:'loan',loan:{clientId:'late',principal:10000,rate:5,n:2,start:'2025-01-10',period:'Mensal'}}),/bloqueado/);
 });
