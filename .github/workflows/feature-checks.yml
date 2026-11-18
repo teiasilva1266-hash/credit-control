@@ -1,0 +1,32 @@
+name: Credit Control feature checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [feature/carteira-inadimplentes]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: credit-control-feature-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.13.1
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      - run: pnpm lint
+      - run: pnpm build
