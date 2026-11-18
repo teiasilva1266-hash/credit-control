@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {moduleUrl} from './load-module.mjs';
 const {apply, loanBalance}=await import(await moduleUrl(new URL('../lib/credit.ts',import.meta.url)));
-import {creditForecast} from '../lib/forecast.ts';
-import {receivedInterest} from '../lib/received-interest.ts';
+const {creditForecast}=await import(await moduleUrl(new URL('../lib/forecast.ts',import.meta.url)));
+const {receivedInterest}=await import(await moduleUrl(new URL('../lib/received-interest.ts',import.meta.url)));
 
 function fixture() {
   const data = {clients:[{id:'client',status:'Ativo'}],loans:[],agreements:[],payments:[]};
