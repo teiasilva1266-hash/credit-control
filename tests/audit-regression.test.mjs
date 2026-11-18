@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {nextDueRows} from '../lib/dashboard-summary.ts';
-import {dueSummary} from '../lib/due-summary.ts';
-import {readApiJson,saveAccount,ApiError} from '../lib/api-client.ts';
+import {moduleUrl} from './load-module.mjs';
+const {nextDueRows}=await import(await moduleUrl(new URL('../lib/dashboard-summary.ts',import.meta.url)));
+const {dueSummary}=await import(await moduleUrl(new URL('../lib/due-summary.ts',import.meta.url)));
+const {readApiJson,saveAccount,ApiError}=await import(await moduleUrl(new URL('../lib/api-client.ts',import.meta.url)));
 
 const loan={id:'test-loan',mode:'Só Juros',installments:[{id:'p1',due:'2026-10-01'},{id:'p2',due:'2026-10-02'},{id:'p3',due:'2026-10-03'}]};
 const rows=loan.installments.map((p,i)=>({id:p.id,l:loan,number:i+1,due:p.due,amount:50000,paid:0}));
