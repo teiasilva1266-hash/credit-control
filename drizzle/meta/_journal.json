@@ -8,6 +8,13 @@
       "when": 1791519179411,
       "tag": "0000_mixed_drax",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1796155387428,
+      "tag": "0001_secure_account_transfer",
+      "breakpoints": true
     }
   ]
 }
