@@ -89,5 +89,5 @@ export async function POST(req:Request){
    return json({status:'cancelled'});
   }
   return json({error:'Ação inválida.'},400);
- }catch(e:any){return json({error:e?.message||'Não foi possível concluir a solicitação.'},503)}
+ }catch{return json({error:'Não foi possível concluir a solicitação.'},503)}
 }
