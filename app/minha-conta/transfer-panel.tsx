@@ -5,7 +5,7 @@ import {useEffect,useState} from 'react';
 type TransferState={role:'source'|'target'|'history';status:string;expiresAt?:number;completedAt?:number;destination?:{name:string;email:string}}|null;
 async function api(path:string,init?:RequestInit):Promise<any>{
  const response=await fetch(path,{...init,credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json','Content-Type':'application/json',...(init?.headers||{})}});
- const value=await response.json().catch(()=>({}));
+ const value:any=await response.json().catch(()=>({}));
  if(!response.ok)throw new Error(value.error||'Não foi possível concluir a solicitação.');
  return value;
 }
