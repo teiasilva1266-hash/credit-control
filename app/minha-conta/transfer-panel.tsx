@@ -2,7 +2,7 @@
 
 import {useEffect,useState} from 'react';
 
-type TransferState={role:'source'|'target'|'history';status:string;expiresAt?:number;completedAt?:number}|null;
+type TransferState={role:'source'|'target'|'history';status:string;expiresAt?:number;completedAt?:number;destination?:{name:string;email:string}}|null;
 async function api(path:string,init?:RequestInit){
  const response=await fetch(path,{...init,credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json','Content-Type':'application/json',...(init?.headers||{})}});
  const value=await response.json().catch(()=>({}));
@@ -45,12 +45,14 @@ export default function TransferPanel({displayName,email}:{displayName:string,em
   {notice&&<p role="status" style={{color:'#067647'}}>{notice}</p>}
   {transferredOut&&<p>Esta conta já transferiu os dados. Entre na conta de destino para continuar.</p>}
   {!transferredOut&&sourceActive&&transfer?.status==='pending'&&<>
-   <p>Aguardando a outra conta confirmar o código. O código aparece somente nesta tela, logo após ser criado.</p>
+   <p>Aguardando a outra conta confirmar o código. O código aparece somente nesta tela, logo após ser criado. Se você o perder, cancele e gere outro.</p>
    {code&&<p><strong>Código de uso único:</strong> <code style={{userSelect:'all',wordBreak:'break-all'}}>{code}</code></p>}
    <button disabled={busy} onClick={()=>submit('cancel')}>Cancelar transferência</button>
   </>}
   {!transferredOut&&sourceActive&&transfer?.status==='accepted'&&<>
-   <p>A outra conta confirmou. Confira se é o momento certo e finalize a transferência. Seus dados serão movidos para a conta de destino.</p>
+   <p>A outra conta confirmou. Confira o destino antes de finalizar:</p>
+   {transfer.destination&&<p><strong>Conta de destino:</strong> {transfer.destination.name} ({transfer.destination.email})</p>}
+   <p>Ao continuar, seus dados serão movidos para essa conta.</p>
    <button disabled={busy} onClick={()=>submit('complete')}>{busy?'Concluindo…':'Transferir agora'}</button>
    <button disabled={busy} onClick={()=>submit('cancel')} style={{marginLeft:8}}>Cancelar</button>
   </>}
