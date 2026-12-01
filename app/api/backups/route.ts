@@ -13,7 +13,7 @@ export async function GET(req:Request){
   const url=new URL(req.url),download=url.searchParams.get('download');
   if(download){
    const backup=await readBackup(env.BUCKET,backupOwner,download);
-   return new Response(JSON.stringify(backup.data,null,2),{headers:{'Content-Type':'application/json','Cache-Control':'no-store','Content-Disposition':\`attachment; filename="credit-control-backup-v\${backup.version}.json"\`}});
+   return new Response(JSON.stringify(backup.data,null,2),{headers:{'Content-Type':'application/json','Cache-Control':'no-store','Content-Disposition':'attachment; filename="credit-control-backup-v'+backup.version+'.json"'}});
   }
   let warning='',backupStatus:any={state:row?'pending':'empty'};
   try{if(row){const copy=await snapshotAccount(env.BUCKET,backupOwner,row,'verificação do backup');backupStatus={state:'verified',...copy};}}
