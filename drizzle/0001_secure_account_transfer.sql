@@ -5,6 +5,8 @@ CREATE TABLE credit_account_transfers (
   id text PRIMARY KEY NOT NULL,
   source_owner text NOT NULL,
   target_owner text,
+  target_email text,
+  target_name text,
   token_hash text UNIQUE,
   status text NOT NULL CHECK (status IN ('pending', 'accepted', 'completed', 'cancelled', 'expired')),
   expected_version integer,
