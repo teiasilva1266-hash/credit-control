@@ -14,7 +14,6 @@ export async function snapshotAccount(bucket:R2Bucket|undefined,owner:string,row
  const metadata={created,version:String(row.version),reason,checksum,valid:String(valid),clients:String(data.clients?.length||0),loans:String(data.loans?.length||0),agreements:String(data.agreements?.length||0),payments:String(data.payments?.length||0)};
  const payload=JSON.stringify({format:FORMAT,owner,version:row.version,created,reason,checksum,raw:row.data});
  await storage.put(key,payload,{onlyIf:new Headers({'If-None-Match':'*'}),httpMetadata:{contentType:'application/json',cacheControl:'no-store'},customMetadata:metadata});
- // A competing request can save the identical immutable snapshot first.
  const verified=await storage.head(key);if(!verified||verified.customMetadata?.checksum!==checksum)throw new BackupError('Não foi possível confirmar a gravação do backup.');
  return {id,created:verified.customMetadata?.created||created,version:row.version};
 }
@@ -31,18 +30,18 @@ export async function readBackup(bucket:R2Bucket|undefined,owner:string,id:strin
  const checksum=await hash(payload.raw);if(checksum!==payload.checksum||checksum!==object.customMetadata?.checksum||id!==String(Number.MAX_SAFE_INTEGER-payload.version).padStart(16,'0')+'-'+checksum+'.json')throw new BackupError('A verificação de integridade do backup falhou.',400);
  return {...payload,data:parseData(payload.raw)};
 }
-export async function restoreAccount(db:D1Database,bucket:R2Bucket|undefined,owner:string,id:string,expectedVersion:number){
- const backup=await readBackup(bucket,owner,id);
+export async function restoreAccount(db:D1Database,bucket:R2Bucket|undefined,owner:string,id:string,expectedVersion:number,backupOwner=owner){
+ const backup=await readBackup(bucket,backupOwner,id);
  const row=await db.prepare('SELECT data,version FROM credit_accounts WHERE owner=?').bind(owner).first<AccountRow>();
  if(!Number.isSafeInteger(expectedVersion)||(row?.version||0)!==expectedVersion)throw new BackupError('Os dados mudaram em outra janela. Atualize os backups e confira novamente.',409);
- if(row)await snapshotAccount(bucket,owner,row,'antes de restaurar');
- const latest=await listBackups(bucket,owner);
+ if(row)await snapshotAccount(bucket,backupOwner,row,'antes de restaurar');
+ const latest=await listBackups(bucket,backupOwner);
  const nextVersion=Math.max(row?.version||0,backup.version,...latest.items.map(b=>b.version))+1;
  if(!Number.isSafeInteger(nextVersion))throw new BackupError('Limite de versões atingido.');
  const data=backup.data;let currentAudit:any[]=[];try{currentAudit=JSON.parse(row?.data||'{}').audit||[]}catch{};const auditById=new Map([...(data.audit||[]),...currentAudit].map((event:any)=>[event.id,event]));data.audit=[...auditById.values()].sort((a:any,b:any)=>String(a.date).localeCompare(String(b.date)));data.agreements??=[];data.audit.push({id:crypto.randomUUID(),type:'restore',date:new Date().toISOString(),backupId:id,backupVersion:backup.version});
  const raw=JSON.stringify(data);
- const result=row?await db.prepare('UPDATE credit_accounts SET data=?,version=? WHERE owner=? AND version=?').bind(raw,nextVersion,owner,row.version).run():await db.prepare('INSERT OR IGNORE INTO credit_accounts(owner,data,version) VALUES(?,?,?)').bind(owner,raw,nextVersion).run();
+ const result=row?await db.prepare('UPDATE credit_accounts SET data=?,version=? WHERE owner=? AND version=?').bind(raw,nextVersion,owner,row.version).run():await db.prepare('INSERT OR IGNORE INTO credit_accounts(owner,data,version,backup_owner) VALUES(?,?,?,?)').bind(owner,raw,nextVersion,backupOwner).run();
  if(!result.meta.changes)throw new BackupError('Outra janela alterou os dados. A restauração não foi aplicada.',409);
- let warning='';try{await snapshotAccount(bucket,owner,{data:raw,version:nextVersion},'restauração concluída')}catch{warning='Restauração concluída. A cópia anterior está guardada, mas a nova cópia está pendente. Abra Backups para tentar novamente.';}
+ let warning='';try{await snapshotAccount(bucket,backupOwner,{data:raw,version:nextVersion},'restauração concluída')}catch{warning='Restauração concluída. A cópia anterior está guardada, mas a nova cópia está pendente. Abra Backups para tentar novamente.';}
  return {data,version:nextVersion,backupWarning:warning};
 }
