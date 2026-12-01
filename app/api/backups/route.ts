@@ -21,15 +21,15 @@ export async function GET(req:Request){
   const result=await listBackups(env.BUCKET,backupOwner,url.searchParams.get('cursor')||undefined);
   if(backupStatus.state==='pending'){const latest=result.items.find(b=>b.valid);if(latest)backupStatus={state:'pending',created:latest.created,version:latest.version};}
   return json({...result,backupStatus,currentVersion:row?.version||0,hasAccount:!!row,warning});
- }catch(e:any){return json({error:e.message||'Não foi possível consultar os backups.'},e.status||503)}
+ }catch(e:any){return json({error:e.status?e.message:'Não foi possível consultar os backups.'},e.status||503)}
 }
 export async function POST(req:Request){
  try{
   const user=await getChatGPTUser();if(!user)return json({error:'Acesso não autorizado'},401);
   if(req.headers.get('origin')!==new URL(req.url).origin)return json({error:'Origem inválida'},403);
-  if(await wasTransferredOut(env.DB!,user.userId))return json({error:'Esta conta transferiu seus dados. Entre na conta de destino para continuar.'},409);
   let body:any;try{body=await req.json()}catch{return json({error:'Solicitação inválida.'},400)}
   if(!body||typeof body!=='object'||Array.isArray(body))return json({error:'Solicitação inválida.'},400);
+  if(await wasTransferredOut(env.DB!,user.userId))return json({error:'Esta conta transferiu seus dados. Entre na conta de destino para continuar.'},409);
   const row:any=await env.DB!.prepare('SELECT data,version,backup_owner FROM credit_accounts WHERE owner=?').bind(user.userId).first();
   const backupOwner=row?.backup_owner||user.userId;
   if(body.action==='create'){
@@ -41,5 +41,5 @@ export async function POST(req:Request){
    return json(await restoreAccount(env.DB!,env.BUCKET,user.userId,String(body.id||''),body.version,backupOwner));
   }
   return json({error:'Operação inválida.'},400);
- }catch(e:any){return json({error:e.message||'Não foi possível concluir a operação de backup.'},e.status||503)}
+ }catch(e:any){return json({error:e.status?e.message:'Não foi possível concluir a operação de backup.'},e.status||503)}
 }
