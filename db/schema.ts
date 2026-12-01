@@ -13,6 +13,8 @@ export const accountTransfers=sqliteTable('credit_account_transfers',{
   id:text('id').primaryKey(),
   sourceOwner:text('source_owner').notNull(),
   targetOwner:text('target_owner'),
+  targetEmail:text('target_email'),
+  targetName:text('target_name'),
   tokenHash:text('token_hash'),
   status:text('status').notNull(),
   expectedVersion:integer('expected_version'),
