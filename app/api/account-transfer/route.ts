@@ -1,6 +1,6 @@
 import {env} from 'cloudflare:workers';
 import {getChatGPTUser} from '../../chatgpt-auth';
-import {accountBackupOwner,wasTransferredOut} from '../../../lib/account-transfer-access';
+import {wasTransferredOut} from '../../../lib/account-transfer-access';
 import {listBackups,snapshotAccount} from '../../../lib/backups';
 
 const json=(value:any,status=200)=>Response.json(value,{status,headers:{'Cache-Control':'no-store'}});
@@ -13,8 +13,13 @@ async function hasBackups(owner:string){
 }
 async function statusFor(userId:string){
  const now=Date.now();
- const active:any=await env.DB!.prepare("SELECT id,source_owner,target_owner,status,created_at,expires_at FROM credit_account_transfers WHERE (source_owner=? OR target_owner=?) AND status IN ('pending','accepted') AND expires_at>? ORDER BY created_at DESC LIMIT 1").bind(userId,userId,now).first();
- if(active)return {role:active.source_owner===userId?'source':'target',status:active.status,createdAt:active.created_at,expiresAt:active.expires_at};
+ const active:any=await env.DB!.prepare("SELECT source_owner,target_owner,target_email,target_name,status,created_at,expires_at FROM credit_account_transfers WHERE (source_owner=? OR target_owner=?) AND status IN ('pending','accepted') AND expires_at>? ORDER BY created_at DESC LIMIT 1").bind(userId,userId,now).first();
+ if(active){
+  const isSource=active.source_owner===userId;
+  const result:any={role:isSource?'source':'target',status:active.status,createdAt:active.created_at,expiresAt:active.expires_at};
+  if(isSource&&active.target_email)result.destination={name:active.target_name,email:active.target_email};
+  return result;
+ }
  const done:any=await env.DB!.prepare("SELECT status,completed_at FROM credit_account_transfers WHERE (source_owner=? OR target_owner=?) AND status='completed' ORDER BY completed_at DESC LIMIT 1").bind(userId,userId).first();
  return done?{role:'history',status:'completed',completedAt:done.completed_at}:null;
 }
@@ -57,7 +62,7 @@ export async function POST(req:Request){
    if(!source)return json({error:'A conta de origem não está mais disponível. Nada foi alterado.'},409);
    const sourceBackupOwner=source.backup_owner||transfer.source_owner;
    await snapshotAccount(env.BUCKET,sourceBackupOwner,source,'confirmação da conta de destino');
-   const result=await env.DB!.prepare("UPDATE credit_account_transfers SET target_owner=?,status='accepted',token_hash=NULL,expected_version=?,accepted_at=? WHERE id=? AND status='pending' AND expires_at>? AND EXISTS(SELECT 1 FROM credit_accounts WHERE owner=? AND version=?) AND NOT EXISTS(SELECT 1 FROM credit_accounts WHERE owner=?)").bind(user.userId,source.version,now,transfer.id,now,transfer.source_owner,source.version,user.userId).run();
+   const result=await env.DB!.prepare("UPDATE credit_account_transfers SET target_owner=?,target_email=?,target_name=?,status='accepted',token_hash=NULL,expected_version=?,accepted_at=? WHERE id=? AND status='pending' AND expires_at>? AND EXISTS(SELECT 1 FROM credit_accounts WHERE owner=? AND version=?) AND NOT EXISTS(SELECT 1 FROM credit_accounts WHERE owner=?)").bind(user.userId,user.email,user.displayName,source.version,now,transfer.id,now,transfer.source_owner,source.version,user.userId).run();
    if(!result.meta.changes)return json({error:'A conta mudou durante a confirmação. Peça um novo código e tente novamente.'},409);
    return json({status:'accepted',message:'Conta de destino confirmada. O titular atual precisa finalizar a transferência.'});
   }
@@ -66,12 +71,13 @@ export async function POST(req:Request){
    if(!transfer)return json({error:'Não há transferência confirmada pela conta de destino.'},409);
    const source:any=await env.DB!.prepare('SELECT data,version,backup_owner FROM credit_accounts WHERE owner=?').bind(user.userId).first();
    if(!source||source.version!==transfer.expected_version)return json({error:'Os dados mudaram após a confirmação. Cancele e inicie uma nova transferência.'},409);
+   if(source.version>=Number.MAX_SAFE_INTEGER)return json({error:'A versão dos dados não permite uma transferência segura.'},409);
    const targetRow=await env.DB!.prepare('SELECT owner FROM credit_accounts WHERE owner=?').bind(transfer.target_owner).first();
    if(targetRow||await hasBackups(transfer.target_owner))return json({error:'A conta de destino agora contém dados ou cópias. Nada foi transferido.'},409);
    const backupOwner=source.backup_owner||user.userId;
    await snapshotAccount(env.BUCKET,backupOwner,source,'imediatamente antes da transferência');
    const results=await env.DB!.batch([
-    env.DB!.prepare("UPDATE credit_accounts SET owner=?,backup_owner=?,transfer_id=? WHERE owner=? AND version=? AND NOT EXISTS(SELECT 1 FROM credit_accounts WHERE owner=?) AND EXISTS(SELECT 1 FROM credit_account_transfers WHERE id=? AND status='accepted' AND source_owner=? AND target_owner=? AND expected_version=? AND expires_at>?)").bind(transfer.target_owner,backupOwner,transfer.id,user.userId,transfer.expected_version,transfer.target_owner,transfer.id,user.userId,transfer.target_owner,transfer.expected_version,now),
+    env.DB!.prepare("UPDATE credit_accounts SET owner=?,backup_owner=?,transfer_id=?,version=version+1 WHERE owner=? AND version=? AND NOT EXISTS(SELECT 1 FROM credit_accounts WHERE owner=?) AND EXISTS(SELECT 1 FROM credit_account_transfers WHERE id=? AND status='accepted' AND source_owner=? AND target_owner=? AND expected_version=? AND expires_at>?)").bind(transfer.target_owner,backupOwner,transfer.id,user.userId,transfer.expected_version,transfer.target_owner,transfer.id,user.userId,transfer.target_owner,transfer.expected_version,now),
     env.DB!.prepare("UPDATE credit_account_transfers SET status='completed',completed_at=? WHERE id=? AND status='accepted' AND source_owner=? AND target_owner=? AND EXISTS(SELECT 1 FROM credit_accounts WHERE owner=? AND transfer_id=?)").bind(now,transfer.id,user.userId,transfer.target_owner,transfer.target_owner,transfer.id)
    ]);
    if(results[0]?.meta?.changes!==1||results[1]?.meta?.changes!==1)return json({error:'A transferência não foi concluída porque os dados mudaram. Nada foi sobrescrito.'},409);
