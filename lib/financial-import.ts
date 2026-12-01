@@ -36,7 +36,7 @@ export function planFinancialImport(existing:any,input:any){
   if(p.agreement&&!contract)throw Error('Pagamento de acordo sem acordo correspondente.');
   added.payments.push({...p,id:p.sourceId,token:p.sourceId,loanId:contract?.id||'',clientId:contract?.clientId||'',installmentId:null,touched:[],importedHistorical:true});
  }
- const total=(rows:any[])=>rows.reduce((s,r)=>s+r.amount,0),balance=(r:any)=>r.status==='Quitado'||r.status==='Renegociado'?0:r.installments.reduce((s:number,p:any)=>s+p.amount-p.paid,0)+(r.mode==='Só Juros'?r.principal:0);
+ const total=(rows:any[])=>rows.reduce((s,r)=>s+r.amount,0),balance=(r:any)=>r.status==='Renegociado'?0:r.mode==='Só Juros'?(r.capitalSettled?0:r.principal+r.installments.reduce((s:number,p:any)=>s+p.amount-p.paid,0)):r.status==='Quitado'?0:r.installments.reduce((s:number,p:any)=>s+p.amount-p.paid,0);
  const summary={clients:added.clients.length,loans:added.loans.length,agreements:added.agreements.length,payments:added.payments.length,paymentsTotal:total(added.payments),unlinkedPayments:added.payments.filter((p:any)=>!p.loanId).length,unlinkedAmount:total(added.payments.filter((p:any)=>!p.loanId)),agreementBalance:added.agreements.reduce((s:number,r:any)=>s+balance(r),0),loanBalance:added.loans.reduce((s:number,r:any)=>s+balance(r),0)};
  for(const key of ['loans','agreements','payments','paymentsTotal','unlinkedPayments','unlinkedAmount','agreementBalance','loanBalance'])if(summary[key as keyof typeof summary]!==input.control?.[key])throw Error('A conferência não fechou: '+key);
  return {alreadyImported:false,added,summary};
