@@ -33,3 +33,15 @@ test('accepts an explicit capital-settled confirmation for a Só Juros loan',()=
  assert.equal(planFinancialImport(d,p).added.loans[0].status,'Quitado');
  assert.equal(planFinancialImport(d,p).summary.loanBalance,0);
 });
+
+test('preserves a Só Juros loan as settled when history contains an explicit full Quitação',()=>{
+ const d=base(),p=payload();
+ p.loans=[{sourceId:'hercules:paid-interest-only',clientSourceId:'hercules:client',principal:50000,rate:30,mode:'Só Juros',system:'Simples',period:'Mensal',status:'Quitado',initial:'2026-05-06',created:'2026-05-06',installments:[{id:'hercules:paid-interest-only:p:1',number:1,due:'2026-10-27',amount:15000,capital:0,interest:15000,paid:15000}]}];
+ p.agreements=[];
+ p.payments=[{sourceId:'hercules:paid-interest-only:interest',contractSourceId:'hercules:paid-interest-only',amount:15000,date:'2026-10-28',type:'Juros'},{sourceId:'hercules:paid-interest-only:settlement',contractSourceId:'hercules:paid-interest-only',amount:65000,date:'2026-10-29',type:'Quitação'}];
+ p.control={loans:1,agreements:0,payments:2,paymentsTotal:80000,unlinkedPayments:0,unlinkedAmount:0,agreementBalance:0,loanBalance:0};
+ const plan=planFinancialImport(d,p);
+ assert.equal(plan.added.loans[0].capitalSettled,true);
+ assert.equal(plan.added.loans[0].status,'Quitado');
+ assert.equal(plan.summary.loanBalance,0);
+});
