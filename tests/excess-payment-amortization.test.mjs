@@ -24,7 +24,7 @@ test('overpayment settles selected installment first and amortizes future princi
  assert.equal(l.installments.slice(1).reduce((s,p)=>s+p.capital,0),oldFutureCapital-extra);
  assert.ok(l.installments.slice(1).reduce((s,p)=>s+p.interest,0)<oldFutureInterest);
  assert.equal(data.payments[0].amount,first.amount+extra);
- assert.equal(data.payments[0].interestAmount,first.amount);
+ assert.equal(data.payments[0].interestAmount,first.interest);
  assert.equal(data.payments[0].principalAmortized,extra);
  const receipt=paymentReceipt(data,data.payments[0].id);
  assert.equal(receipt.principalAmortized,extra);
