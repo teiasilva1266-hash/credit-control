@@ -41,7 +41,7 @@ let accessKeyCache: { issuer: string; expiresAt: number; keys: AccessJwk[] } | u
 
 export async function getChatGPTUser(): Promise<ChatGPTUser | null> {
   const requestHeaders = await headers();
-  const mode = (env as unknown as AuthRuntimeEnv).CREDIT_CONTROL_AUTH_MODE;
+  // ChatGPT-hosted Sites injects trusted OAI identity headers. Preserve that\n  // existing production login when no mode is supplied; external deployments\n  // must explicitly choose cloudflare-access.\n  const mode = (env as unknown as AuthRuntimeEnv).CREDIT_CONTROL_AUTH_MODE ?? "chatgpt-legacy";
 
   if (mode === "cloudflare-access") {
     const accessAssertion = requestHeaders.get(ACCESS_ASSERTION_HEADER);
