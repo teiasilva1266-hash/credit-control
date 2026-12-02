@@ -16,10 +16,12 @@ type AccessClaims = {
   sub?: string;
   email?: string;
   name?: string;
+  type?: string;
   exp?: number;
   nbf?: number;
 };
-type AccessRuntimeEnv = {
+type AuthRuntimeEnv = {
+  CREDIT_CONTROL_AUTH_MODE?: string;
   CF_ACCESS_TEAM_DOMAIN?: string;
   CF_ACCESS_AUD?: string;
 };
@@ -39,10 +41,23 @@ let accessKeyCache: { issuer: string; expiresAt: number; keys: AccessJwk[] } | u
 
 export async function getChatGPTUser(): Promise<ChatGPTUser | null> {
   const requestHeaders = await headers();
-  const accessAssertion = requestHeaders.get(ACCESS_ASSERTION_HEADER);
-  if (accessAssertion) return getCloudflareAccessUser(accessAssertion);
+  // The authentication mode is controlled only by trusted deployment configuration.
+  const mode = (env as unknown as AuthRuntimeEnv).CREDIT_CONTROL_AUTH_MODE ?? "chatgpt-legacy";
 
-  // Preserve identity handling for the existing ChatGPT-hosted deployment.
+  if (mode === "cloudflare-access") {
+    const accessAssertion = requestHeaders.get(ACCESS_ASSERTION_HEADER);
+    if (!accessAssertion?.trim()) return null;
+    return getCloudflareAccessUser(accessAssertion);
+  }
+
+  if (mode === "chatgpt-legacy") {
+    return getLegacyChatGPTUser(requestHeaders);
+  }
+
+  return null;
+}
+
+function getLegacyChatGPTUser(requestHeaders: Headers): ChatGPTUser | null {
   const userId = requestHeaders.get(USER_ID_HEADER);
   const email = requestHeaders.get(USER_EMAIL_HEADER);
   if (!userId || !email) return null;
@@ -58,7 +73,7 @@ export async function getChatGPTUser(): Promise<ChatGPTUser | null> {
 }
 
 async function getCloudflareAccessUser(token: string): Promise<ChatGPTUser | null> {
-  const runtimeEnv = env as unknown as AccessRuntimeEnv;
+  const runtimeEnv = env as unknown as AuthRuntimeEnv;
   const issuer = normalizeTeamDomain(runtimeEnv.CF_ACCESS_TEAM_DOMAIN);
   const audience = runtimeEnv.CF_ACCESS_AUD?.trim();
   if (!issuer || !audience) return null;
@@ -73,11 +88,17 @@ async function getCloudflareAccessUser(token: string): Promise<ChatGPTUser | nul
 
     const now = Math.floor(Date.now() / 1000);
     if (
+      claims.type !== "app" ||
       typeof claims.exp !== "number" ||
+      !Number.isFinite(claims.exp) ||
       claims.exp <= now ||
-      (typeof claims.nbf === "number" && claims.nbf > now) ||
-      !claims.sub ||
-      !claims.email
+      typeof claims.nbf !== "number" ||
+      !Number.isFinite(claims.nbf) ||
+      claims.nbf > now ||
+      typeof claims.sub !== "string" ||
+      !claims.sub.trim() ||
+      typeof claims.email !== "string" ||
+      !claims.email.trim()
     ) return null;
 
     const jwk = (await getAccessKeys(issuer)).find(key => key.kid === protectedHeader.kid);
@@ -131,6 +152,9 @@ function normalizeTeamDomain(value?: string): string | null {
     const url = new URL(value.includes("://") ? value : "https://" + value.trim());
     if (
       url.protocol !== "https:" ||
+      url.username ||
+      url.password ||
+      url.port ||
       !url.hostname.endsWith(".cloudflareaccess.com") ||
       url.pathname !== "/" ||
       url.search ||
