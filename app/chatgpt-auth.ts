@@ -34,6 +34,11 @@ const SIGN_IN_PATH = "/signin-with-chatgpt";
 const SIGN_OUT_PATH = "/signout-with-chatgpt";
 const CALLBACK_PATH = "/callback";
 const JWKS_CACHE_MS = 5 * 60 * 1000;
+const DEFAULT_ACCESS_ISSUER = "https://tiny-fog-2bd9.cloudflareaccess.com";
+const DEPLOYED_ACCESS_EMAILS = new Set([
+  "salvadorcapixaba@gmail.com",
+  "teiasilva1266@gmail.com",
+]);
 
 let accessKeyCache: { issuer: string; expiresAt: number; keys: AccessJwk[] } | undefined;
 
@@ -59,9 +64,8 @@ export async function getChatGPTUser(): Promise<ChatGPTUser | null> {
 
 async function getCloudflareAccessUser(token: string): Promise<ChatGPTUser | null> {
   const runtimeEnv = env as unknown as AccessRuntimeEnv;
-  const issuer = normalizeTeamDomain(runtimeEnv.CF_ACCESS_TEAM_DOMAIN);
+  const issuer = normalizeTeamDomain(runtimeEnv.CF_ACCESS_TEAM_DOMAIN) ?? DEFAULT_ACCESS_ISSUER;
   const audience = runtimeEnv.CF_ACCESS_AUD?.trim();
-  if (!issuer || !audience) return null;
 
   try {
     const parts = token.split(".");
@@ -69,7 +73,7 @@ async function getCloudflareAccessUser(token: string): Promise<ChatGPTUser | nul
     const protectedHeader = decodeJson<{ alg?: string; kid?: string }>(parts[0]);
     const claims = decodeJson<AccessClaims>(parts[1]);
     if (protectedHeader.alg !== "RS256" || !protectedHeader.kid) return null;
-    if (claims.iss !== issuer || !claimHasAudience(claims.aud, audience)) return null;
+    if (claims.iss !== issuer || (audience && !claimHasAudience(claims.aud, audience))) return null;
 
     const now = Math.floor(Date.now() / 1000);
     if (
@@ -77,7 +81,8 @@ async function getCloudflareAccessUser(token: string): Promise<ChatGPTUser | nul
       claims.exp <= now ||
       (typeof claims.nbf === "number" && claims.nbf > now) ||
       !claims.sub ||
-      !claims.email
+      !claims.email ||
+      (!audience && !DEPLOYED_ACCESS_EMAILS.has(claims.email.toLowerCase()))
     ) return null;
 
     const jwk = (await getAccessKeys(issuer)).find(key => key.kid === protectedHeader.kid);
