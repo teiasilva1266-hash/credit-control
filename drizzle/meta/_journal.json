@@ -15,6 +15,13 @@
       "when": 1796155387428,
       "tag": "0001_secure_account_transfer",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796174561884,
+      "tag": "0002_d1_account_backups",
+      "breakpoints": true
     }
   ]
 }
