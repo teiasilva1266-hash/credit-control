@@ -4,6 +4,7 @@ import {moduleUrl} from './load-module.mjs';
 const {apply,loanBalance}=await import(await moduleUrl(new URL('../lib/credit.ts',import.meta.url)));
 const {receivedInterest}=await import(await moduleUrl(new URL('../lib/received-interest.ts',import.meta.url)));
 const {reversePayment}=await import(await moduleUrl(new URL('../lib/payment-reversal.ts',import.meta.url)));
+const {paymentReceipt,receiptText}=await import(await moduleUrl(new URL('../lib/receipt.ts',import.meta.url)));
 
 function loanFixture(mode='Parcelas'){
  const data={clients:[{id:'c',status:'Ativo'}],loans:[],agreements:[],payments:[],audit:[]};
@@ -24,6 +25,10 @@ test('overpayment settles selected installment first and amortizes future princi
  assert.ok(l.installments.slice(1).reduce((s,p)=>s+p.interest,0)<oldFutureInterest);
  assert.equal(data.payments[0].amount,first.amount+extra);
  assert.equal(data.payments[0].interestAmount,first.amount);
+ assert.equal(data.payments[0].principalAmortized,extra);
+ const receipt=paymentReceipt(data,data.payments[0].id);
+ assert.equal(receipt.principalAmortized,extra);
+ assert.match(receiptText(receipt),/Amortização extra de capital/);
  assert.equal(receivedInterest(data.payments,data.loans,data.agreements),first.interest);
  assert.equal(loanBalance(l),l.installments.slice(1).reduce((s,p)=>s+p.amount-p.paid,0));
 });
