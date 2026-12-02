@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {moduleUrl} from './load-module.mjs';
 const {apply,loanBalance}=await import(await moduleUrl(new URL('../lib/credit.ts',import.meta.url)));
 const {receivedInterest}=await import(await moduleUrl(new URL('../lib/received-interest.ts',import.meta.url)));
+const {reversePayment}=await import(await moduleUrl(new URL('../lib/payment-reversal.ts',import.meta.url)));
 
 function loanFixture(mode='Parcelas'){
  const data={clients:[{id:'c',status:'Ativo'}],loans:[],agreements:[],payments:[],audit:[]};
@@ -62,4 +63,15 @@ test('rejects amortization when a future installment already has a payment, pres
  const before=structuredClone(data);
  assert.throws(()=>payment(data,l,l.installments[0].amount+1000,'future-paid'));
  assert.deepEqual(data,before);
+});
+
+test('reversing an excess payment restores every future installment and capital balance',()=>{
+ const data=loanFixture(),l=data.loans[0],before=structuredClone(l),first=l.installments[0];
+ payment(data,l,first.amount+5000,'undo-extra');
+ const recorded=data.payments[0];
+ assert.notDeepEqual(l.installments,before.installments);
+ assert.equal(reversePayment(data,{paymentId:recorded.id,confirmation:'ESTORNAR',reason:'Teste de reversão do excedente'}),true);
+ assert.deepEqual(l.installments,before.installments);
+ assert.equal(l.status,before.status);
+ assert.equal(data.payments[0].deleted,true);
 });
