@@ -20,6 +20,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Set up pnpm
         uses: pnpm/action-setup@v4
         with:
@@ -37,7 +39,17 @@ jobs:
         run: pnpm exec eslint tests
       - name: TypeScript check
         run: pnpm exec tsc --noEmit
-      - name: Full application lint baseline
+      - name: Block lint regressions in changed application files
+        shell: bash
+        run: |
+          git fetch --no-tags origin main
+          mapfile -t changed_files < <(git diff --name-only --diff-filter=ACMRT origin/main...HEAD -- '*.js' '*.jsx' '*.ts' '*.tsx')
+          if ((${#changed_files[@]})); then
+            pnpm exec eslint --max-warnings=0 "${changed_files[@]}"
+          else
+            echo 'No changed application files to lint.'
+          fi
+      - name: Full application lint baseline (legacy inventory)
         run: pnpm lint
         continue-on-error: true
       - name: Build application
