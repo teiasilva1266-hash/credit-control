@@ -8,7 +8,7 @@ const {paymentReceipt,receiptText}=await import(await moduleUrl(new URL('../lib/
 
 function loanFixture(mode='Parcelas'){
  const data={clients:[{id:'c',status:'Ativo'}],loans:[],agreements:[],payments:[],audit:[]};
- apply(data,{type:'loan',loan:{clientId:'c',principal:100000,rate:10,n:3,start:'2026-01-10',period:'Mensal',system:'Simples',mode}});
+ apply(data,{type:'loan',loan:{clientId:'c',principal:100000,rate:10,n:mode==='Só Juros'?1:3,start:'2026-01-10',period:'Mensal',system:'Simples',mode}});
  return data;
 }
 function payment(data,l,amount,token,extra={}) {
