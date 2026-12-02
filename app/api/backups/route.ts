@@ -12,13 +12,13 @@ export async function GET(req:Request){
   const backupOwner=row?.backup_owner||user.userId;
   const url=new URL(req.url),download=url.searchParams.get('download');
   if(download){
-   const backup=await readBackup(env.BUCKET,backupOwner,download);
+   const backup=await readBackup((env.BUCKET ?? env.DB),backupOwner,download);
    return new Response(JSON.stringify(backup.data,null,2),{headers:{'Content-Type':'application/json','Cache-Control':'no-store','Content-Disposition':'attachment; filename="credit-control-backup-v'+backup.version+'.json"'}});
   }
   let warning='',backupStatus:any={state:row?'pending':'empty'};
-  try{if(row){const copy=await snapshotAccount(env.BUCKET,backupOwner,row,'verificação do backup');backupStatus={state:'verified',...copy};}}
+  try{if(row){const copy=await snapshotAccount((env.BUCKET ?? env.DB),backupOwner,row,'verificação do backup');backupStatus={state:'verified',...copy};}}
   catch{warning='A cópia do estado atual está pendente. Tente Criar cópia agora.';}
-  const result=await listBackups(env.BUCKET,backupOwner,url.searchParams.get('cursor')||undefined);
+  const result=await listBackups((env.BUCKET ?? env.DB),backupOwner,url.searchParams.get('cursor')||undefined);
   if(backupStatus.state==='pending'){const latest=result.items.find(b=>b.valid);if(latest)backupStatus={state:'pending',created:latest.created,version:latest.version};}
   return json({...result,backupStatus,currentVersion:row?.version||0,hasAccount:!!row,warning});
  }catch(e:any){return json({error:e.status?e.message:'Não foi possível consultar os backups.'},e.status||503)}
@@ -34,11 +34,11 @@ export async function POST(req:Request){
   const backupOwner=row?.backup_owner||user.userId;
   if(body.action==='create'){
    if(!row)return json({error:'Ainda não há dados cadastrados para copiar.'},400);
-   return json(await snapshotAccount(env.BUCKET,backupOwner,row,'cópia manual'));
+   return json(await snapshotAccount((env.BUCKET ?? env.DB),backupOwner,row,'cópia manual'));
   }
   if(body.action==='restore'){
    if(body.confirmation!=='RESTAURAR')return json({error:'Confirme a restauração digitando RESTAURAR.'},400);
-   return json(await restoreAccount(env.DB!,env.BUCKET,user.userId,String(body.id||''),body.version,backupOwner));
+   return json(await restoreAccount(env.DB!,(env.BUCKET ?? env.DB),user.userId,String(body.id||''),body.version,backupOwner));
   }
   return json({error:'Operação inválida.'},400);
  }catch(e:any){return json({error:e.status?e.message:'Não foi possível concluir a operação de backup.'},e.status||503)}
