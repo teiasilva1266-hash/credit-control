@@ -15,6 +15,12 @@ export function receivedInterest(payments: any[], loans: any[], agreements: any[
       return total + Math.min(baseAmount,Number.isSafeInteger(payment.interestAmount)?Math.max(0,payment.interestAmount):baseAmount);
     }
 
+    // Importações e integrações podem trazer a parcela de juros já conciliada.
+    // Quando explícita, ela prevalece sobre a reconstrução pelo histórico local.
+    if (Number.isSafeInteger(payment.interestAmount)) {
+      return total + Math.min(baseAmount, Math.max(0, payment.interestAmount));
+    }
+
     // Nos empréstimos, mantém a alocação existente: juros antes do capital.
     // touched guarda o saldo pago ANTES deste pagamento, inclusive na quitação.
     const loan = loans.find(l => l.id === payment.loanId);
