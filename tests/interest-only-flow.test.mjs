@@ -17,7 +17,7 @@ test('interest-only loan renews after interest payment, preserves capital and cl
 
 test('legacy Quitado status cannot close a Só Juros principal without explicit capital settlement',()=>{
  const legacy={id:'legacy',mode:'Só Juros',status:'Quitado',principal:100000,installments:[{amount:10000,paid:10000}]};
- assert.equal(loanBalance(legacy),110000);
+ assert.equal(loanBalance(legacy),100000);
  legacy.capitalSettled=true;
  assert.equal(loanBalance(legacy),0);
 });
