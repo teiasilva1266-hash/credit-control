@@ -26,8 +26,8 @@ export function planFinancialImport(existing:any,input:any){
   if(r.mode==='Parcelas'&&!isAgreement&&r.installments.reduce((s:number,p:any)=>s+p.capital,0)!==r.principal)throw Error('Capital das parcelas não confere.');
   if(r.capitalSettled!==undefined&&typeof r.capitalSettled!=='boolean')throw Error('Confirmação de quitação do capital inválida.');
   // In loans marked Só Juros, installment receipts pay interest only. A legacy
-  // status such as Quitado/Completed must not close the principal without an
-  // explicit source confirmation that the capital itself was settled.
+  // status such as Quitado/Completed must not close the principal without
+  // explicit evidence of a capital settlement.
   const status=r.mode==='Só Juros'&&r.status==='Quitado'&&r.capitalSettled!==true?'Em andamento':r.status;
   return {...r,status,id:r.sourceId,clientId:c.id};
  };
@@ -40,6 +40,13 @@ export function planFinancialImport(existing:any,input:any){
   if(!contract&&!p.unresolvedSourceLoanId)throw Error('Pagamento sem vínculo nem identificação da pendência.');
   if(p.agreement&&!contract)throw Error('Pagamento de acordo sem acordo correspondente.');
   added.payments.push({...p,id:p.sourceId,token:p.sourceId,loanId:contract?.id||'',clientId:contract?.clientId||'',installmentId:null,touched:[],importedHistorical:true});
+ }
+ // A historical payment explicitly classified as Quitação and covering at
+ // least the original principal is evidence that the capital was returned.
+ for(const loan of added.loans){
+  if(loan.mode==='Só Juros'&&loan.capitalSettled!==true&&added.payments.some((p:any)=>!p.agreement&&p.loanId===loan.id&&p.type==='Quitação'&&p.amount>=loan.principal)){
+   loan.capitalSettled=true;loan.status='Quitado';
+  }
  }
  const total=(rows:any[])=>rows.reduce((s,r)=>s+r.amount,0),balance=(r:any)=>r.status==='Renegociado'||(r.status==='Quitado'&&(r.mode!=='Só Juros'||r.capitalSettled===true))?0:r.installments.reduce((s:number,p:any)=>s+p.amount-p.paid,0)+(r.mode==='Só Juros'&&r.capitalSettled!==true?r.principal:0);
  const summary={clients:added.clients.length,loans:added.loans.length,agreements:added.agreements.length,payments:added.payments.length,paymentsTotal:total(added.payments),unlinkedPayments:added.payments.filter((p:any)=>!p.loanId).length,unlinkedAmount:total(added.payments.filter((p:any)=>!p.loanId)),agreementBalance:added.agreements.reduce((s:number,r:any)=>s+balance(r),0),loanBalance:added.loans.reduce((s:number,r:any)=>s+balance(r),0)};
