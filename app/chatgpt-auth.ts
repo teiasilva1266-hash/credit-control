@@ -16,6 +16,7 @@ type AccessClaims = {
   sub?: string;
   email?: string;
   name?: string;
+  type?: string;
   exp?: number;
   nbf?: number;
 };
@@ -73,11 +74,17 @@ async function getCloudflareAccessUser(token: string): Promise<ChatGPTUser | nul
 
     const now = Math.floor(Date.now() / 1000);
     if (
+      claims.type !== "app" ||
       typeof claims.exp !== "number" ||
+      !Number.isFinite(claims.exp) ||
       claims.exp <= now ||
-      (typeof claims.nbf === "number" && claims.nbf > now) ||
-      !claims.sub ||
-      !claims.email
+      typeof claims.nbf !== "number" ||
+      !Number.isFinite(claims.nbf) ||
+      claims.nbf > now ||
+      typeof claims.sub !== "string" ||
+      !claims.sub.trim() ||
+      typeof claims.email !== "string" ||
+      !claims.email.trim()
     ) return null;
 
     const jwk = (await getAccessKeys(issuer)).find(key => key.kid === protectedHeader.kid);
@@ -131,6 +138,9 @@ function normalizeTeamDomain(value?: string): string | null {
     const url = new URL(value.includes("://") ? value : "https://" + value.trim());
     if (
       url.protocol !== "https:" ||
+      url.username ||
+      url.password ||
+      url.port ||
       !url.hostname.endsWith(".cloudflareaccess.com") ||
       url.pathname !== "/" ||
       url.search ||
