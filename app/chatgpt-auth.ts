@@ -20,7 +20,8 @@ type AccessClaims = {
   exp?: number;
   nbf?: number;
 };
-type AccessRuntimeEnv = {
+type AuthRuntimeEnv = {
+  CREDIT_CONTROL_AUTH_MODE?: string;
   CF_ACCESS_TEAM_DOMAIN?: string;
   CF_ACCESS_AUD?: string;
 };
@@ -40,10 +41,22 @@ let accessKeyCache: { issuer: string; expiresAt: number; keys: AccessJwk[] } | u
 
 export async function getChatGPTUser(): Promise<ChatGPTUser | null> {
   const requestHeaders = await headers();
-  const accessAssertion = requestHeaders.get(ACCESS_ASSERTION_HEADER);
-  if (accessAssertion) return getCloudflareAccessUser(accessAssertion);
+  const mode = (env as unknown as AuthRuntimeEnv).CREDIT_CONTROL_AUTH_MODE;
 
-  // Preserve identity handling for the existing ChatGPT-hosted deployment.
+  if (mode === "cloudflare-access") {
+    const accessAssertion = requestHeaders.get(ACCESS_ASSERTION_HEADER);
+    if (!accessAssertion?.trim()) return null;
+    return getCloudflareAccessUser(accessAssertion);
+  }
+
+  if (mode === "chatgpt-legacy") {
+    return getLegacyChatGPTUser(requestHeaders);
+  }
+
+  return null;
+}
+
+function getLegacyChatGPTUser(requestHeaders: Headers): ChatGPTUser | null {
   const userId = requestHeaders.get(USER_ID_HEADER);
   const email = requestHeaders.get(USER_EMAIL_HEADER);
   if (!userId || !email) return null;
@@ -59,7 +72,7 @@ export async function getChatGPTUser(): Promise<ChatGPTUser | null> {
 }
 
 async function getCloudflareAccessUser(token: string): Promise<ChatGPTUser | null> {
-  const runtimeEnv = env as unknown as AccessRuntimeEnv;
+  const runtimeEnv = env as unknown as AuthRuntimeEnv;
   const issuer = normalizeTeamDomain(runtimeEnv.CF_ACCESS_TEAM_DOMAIN);
   const audience = runtimeEnv.CF_ACCESS_AUD?.trim();
   if (!issuer || !audience) return null;
