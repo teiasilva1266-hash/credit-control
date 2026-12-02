@@ -12,7 +12,13 @@ export function receivedInterest(payments: any[], loans: any[], agreements: any[
     const baseAmount=payment.baseAmount??payment.amount;
     // A previsão dos acordos considera a parcela inteira.
     if (payment.agreement || agreements.some(a => a.id === payment.loanId) || payment.type === 'Juros') {
-      return total + baseAmount;
+      return total + Math.min(baseAmount,Number.isSafeInteger(payment.interestAmount)?Math.max(0,payment.interestAmount):baseAmount);
+    }
+
+    // Importações e integrações podem trazer a parcela de juros já conciliada.
+    // Quando explícita, ela prevalece sobre a reconstrução pelo histórico local.
+    if (Number.isSafeInteger(payment.interestAmount)) {
+      return total + Math.min(baseAmount, Math.max(0, payment.interestAmount));
     }
 
     // Nos empréstimos, mantém a alocação existente: juros antes do capital.

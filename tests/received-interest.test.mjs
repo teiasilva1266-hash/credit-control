@@ -70,6 +70,12 @@ test('interest-only receipts and settlement preserve principal exclusion',()=>{
   assert.equal(interest(data),20000);
 });
 
+test('uses explicit reconciled interest amount for imported installment payments',()=>{
+  const payments=[{id:'imported-payment',loanId:'legacy-loan',type:'Parcela',amount:56000,interestAmount:6000,date:'2025-02-10',touched:[]}];
+  assert.equal(receivedInterest(payments,[],[],'2025-02'),6000);
+  assert.equal(receivedInterest([{...payments[0],interestAmount:90000}],[],[]),56000);
+});
+
 test('all clients and agreements, historical records, deleted payments and duplicate IDs/tokens',()=>{
   const first=fixture(),second=fixture();
   second.clients[0].id='another-client';

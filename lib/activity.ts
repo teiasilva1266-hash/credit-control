@@ -23,7 +23,7 @@ export function enrichActivity(before:any,after:any,action:any,actor:string){
  if(record&&action.type==='payment'){
   const contract=[...after.loans,...after.agreements].find(l=>l.id===record.loanId),installment=contract?.installments.find((p:any)=>p.id===record.installmentId);
   record.receipt={clientName:client?.name||'Cliente não encontrado',registeredAt:event.date,origin:record.agreement?'Acordo':'Empréstimo',installment:record.type==='Quitação'?'Quitação':installment?.number||'—',due:record.type==='Quitação'?'':installment?.due||''};
-  event.summary=`Pagamento de ${money(record.amount)} registrado`;event.changes=[{field:'Data do recebimento',after:displayDate(record.date)},{field:'Valor recebido',after:money(record.amount)}];if(record.lateFee)event.changes.push({field:'Aplicado à parcela / quitação',after:money(record.baseAmount)},{field:'Acréscimo por atraso',after:money(record.lateFee)});
+  event.summary=`Pagamento de ${money(record.amount)} registrado`;event.changes=[{field:'Data do recebimento',after:displayDate(record.date)},{field:'Valor recebido',after:money(record.amount)}];if(record.principalAmortized)event.changes.push({field:'Aplicado à parcela',after:money(record.interestAmount||0)},{field:'Amortização extra de capital',after:money(record.principalAmortized)});if(record.lateFee)event.changes.push({field:'Acréscimo por atraso',after:money(record.lateFee)});
  }
  return after;
 }

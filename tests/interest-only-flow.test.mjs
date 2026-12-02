@@ -13,4 +13,14 @@ test('interest-only loan renews after interest payment, preserves capital and cl
  const settle={type:'payment',loanId:l.id,installmentId:l.installments[1].id,amount:total,date:'2025-02-28',token:'settlement-1',action:'settle'};
  apply(data,settle);apply(data,settle);
  assert.equal(l.status,'Quitado');assert.equal(loanBalance(l),0);assert.equal(l.installments.length,2);assert.equal(data.payments.length,2);assert.equal(data.payments[0].type,'Quitação');
+ assert.equal(l.capitalSettled,true);
+ apply(data,{type:'reversePayment',paymentId:data.payments[0].id,confirmation:'ESTORNAR',reason:'Teste de reversão da quitação'});
+ assert.equal(l.status,'Em andamento');assert.equal(l.capitalSettled,undefined);assert.equal(loanBalance(l),110000);
+});
+
+test('legacy Quitado status cannot close a Só Juros principal without explicit capital settlement',()=>{
+ const legacy={id:'legacy',mode:'Só Juros',status:'Quitado',principal:100000,installments:[{amount:10000,paid:10000}]};
+ assert.equal(loanBalance(legacy),100000);
+ legacy.capitalSettled=true;
+ assert.equal(loanBalance(legacy),0);
 });

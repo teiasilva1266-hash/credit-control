@@ -20,6 +20,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Set up pnpm
         uses: pnpm/action-setup@v4
         with:
@@ -37,7 +39,46 @@ jobs:
         run: pnpm exec eslint tests
       - name: TypeScript check
         run: pnpm exec tsc --noEmit
-      - name: Full application lint baseline
+      - name: Block lint regressions on added application lines
+        shell: bash
+        run: |
+          git fetch --no-tags origin main
+          mapfile -t changed_files < <(git diff --name-only --diff-filter=ACMRT origin/main...HEAD -- '*.js' '*.jsx' '*.ts' '*.tsx')
+          if (("${#changed_files[@]}")); then
+            pnpm exec eslint --format json "${changed_files[@]}" > eslint-results.json || true
+            node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import { execFileSync } from 'node:child_process';
+          const diff = execFileSync('git', ['diff', '--unified=0', '--no-ext-diff', 'origin/main...HEAD', '--', '*.js', '*.jsx', '*.ts', '*.tsx'], { encoding: 'utf8' });
+          const added = new Map();
+          let file = null;
+          for (const line of diff.split('\\n')) {
+            if (line.startsWith('+++ b/')) { file = line.slice(6); if (!added.has(file)) added.set(file, []); continue; }
+            const hunk = line.match(/^@@ -\\d+(?:,\\d+)? \\+(\\d+)(?:,(\\d+))? @@/);
+            if (hunk && file) {
+              const start = Number(hunk[1]), count = hunk[2] === undefined ? 1 : Number(hunk[2]);
+              if (count > 0) added.get(file).push([start, start + count - 1]);
+            }
+          }
+          const results = JSON.parse(fs.readFileSync('eslint-results.json', 'utf8'));
+          const failures = [];
+          for (const result of results) {
+            const path = result.filePath.replaceAll('\\\\', '/');
+            const relative = path.startsWith(process.cwd() + '/') ? path.slice(process.cwd().length + 1) : path;
+            const ranges = added.get(relative) ?? [];
+            for (const message of result.messages) {
+              if (message.line && ranges.some(([a,b]) => message.line >= a && message.line <= b)) {
+                failures.push(`${relative}:${message.line}:${message.column ?? 1} ${message.message} (${message.ruleId ?? 'eslint'})`);
+              }
+            }
+          }
+          if (failures.length) { console.error('Lint findings on newly added/changed lines:'); for (const item of failures) console.error(item); process.exit(1); }
+          console.log('No lint findings on newly added/changed application lines.');
+          NODE
+          else
+            echo 'No changed application files to lint.'
+          fi
+      - name: Full application lint baseline (legacy inventory)
         run: pnpm lint
         continue-on-error: true
       - name: Build application

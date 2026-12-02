@@ -24,19 +24,31 @@ export function planFinancialImport(existing:any,input:any){
   r.installments.forEach((p:any,i:number)=>{if(!origin(p.id)||ids.has(p.id)||p.number!==i+1||!date(p.due)||![p.amount,p.paid,p.interest,p.capital].every(cents)||p.amount!==p.capital+p.interest||p.paid>p.amount)throw Error('Parcela inconsistente.');ids.add(p.id);total+=p.amount;});
   if(isAgreement&&(r.mode!=='Parcelas'||r.rate!==0||r.status==='Renegociado'||r.installments.some((p:any)=>p.interest!==0)||total!==r.principal||!cents(r.original)))throw Error('Acordo deve ter parcelas fixas sem juros.');
   if(r.mode==='Parcelas'&&!isAgreement&&r.installments.reduce((s:number,p:any)=>s+p.capital,0)!==r.principal)throw Error('Capital das parcelas não confere.');
-  return {...r,id:r.sourceId,clientId:c.id};
+  if(r.capitalSettled!==undefined&&typeof r.capitalSettled!=='boolean')throw Error('Confirmação de quitação do capital inválida.');
+  // In loans marked Só Juros, installment receipts pay interest only. A legacy
+  // status such as Quitado/Completed must not close the principal without
+  // explicit evidence of a capital settlement.
+  const status=r.mode==='Só Juros'&&r.status==='Quitado'&&r.capitalSettled!==true?'Em andamento':r.status;
+  return {...r,status,id:r.sourceId,clientId:c.id};
  };
  for(const r of input.loans){const record=validateContract(r,false);loanMap.set(r.sourceId,record);added.loans.push(record);}
  for(const r of input.agreements){const record=validateContract(r,true),parent=loanMap.get(r.loanSourceId);if(!parent||parent.clientId!==record.clientId||parent.status!=='Renegociado')throw Error('Acordo sem empréstimo renegociado correspondente.');if(added.agreements.some((a:any)=>a.loanId===parent.id))throw Error('Dois acordos para a mesma dívida.');record.loanId=parent.id;agreementMap.set(r.sourceId,record);added.agreements.push(record);}
  for(const l of added.loans)if(l.status==='Renegociado'&&!added.agreements.some((a:any)=>a.loanId===l.id))throw Error('Empréstimo renegociado sem acordo.');
  for(const p of input.payments){
-  if(!origin(p.sourceId)||seen.has(p.sourceId)||!cents(p.amount)||p.amount<=0||!date(p.date)||!['Juros','Parcela','Quitação'].includes(p.type))throw Error('Pagamento inválido ou repetido.');seen.add(p.sourceId);
+  if(!origin(p.sourceId)||seen.has(p.sourceId)||!cents(p.amount)||p.amount<=0||!date(p.date)||!['Juros','Parcela','Quitação'].includes(p.type)||(p.interestAmount!==undefined&&(!cents(p.interestAmount)||p.interestAmount>p.amount)))throw Error('Pagamento inválido ou repetido.');seen.add(p.sourceId);
   const contract=p.agreement?agreementMap.get(p.contractSourceId):loanMap.get(p.contractSourceId);
   if(!contract&&!p.unresolvedSourceLoanId)throw Error('Pagamento sem vínculo nem identificação da pendência.');
   if(p.agreement&&!contract)throw Error('Pagamento de acordo sem acordo correspondente.');
   added.payments.push({...p,id:p.sourceId,token:p.sourceId,loanId:contract?.id||'',clientId:contract?.clientId||'',installmentId:null,touched:[],importedHistorical:true});
  }
- const total=(rows:any[])=>rows.reduce((s,r)=>s+r.amount,0),balance=(r:any)=>r.status==='Quitado'||r.status==='Renegociado'?0:r.installments.reduce((s:number,p:any)=>s+p.amount-p.paid,0)+(r.mode==='Só Juros'?r.principal:0);
+ // A historical payment explicitly classified as Quitação and covering at
+ // least the original principal is evidence that the capital was returned.
+ for(const loan of added.loans){
+  if(loan.mode==='Só Juros'&&loan.capitalSettled!==true&&added.payments.some((p:any)=>!p.agreement&&p.loanId===loan.id&&p.type==='Quitação'&&p.amount>=loan.principal)){
+   loan.capitalSettled=true;loan.status='Quitado';
+  }
+ }
+ const total=(rows:any[])=>rows.reduce((s,r)=>s+r.amount,0),balance=(r:any)=>r.status==='Renegociado'||(r.status==='Quitado'&&(r.mode!=='Só Juros'||r.capitalSettled===true))?0:r.installments.reduce((s:number,p:any)=>s+p.amount-p.paid,0)+(r.mode==='Só Juros'&&r.capitalSettled!==true?r.principal:0);
  const summary={clients:added.clients.length,loans:added.loans.length,agreements:added.agreements.length,payments:added.payments.length,paymentsTotal:total(added.payments),unlinkedPayments:added.payments.filter((p:any)=>!p.loanId).length,unlinkedAmount:total(added.payments.filter((p:any)=>!p.loanId)),agreementBalance:added.agreements.reduce((s:number,r:any)=>s+balance(r),0),loanBalance:added.loans.reduce((s:number,r:any)=>s+balance(r),0)};
  for(const key of ['loans','agreements','payments','paymentsTotal','unlinkedPayments','unlinkedAmount','agreementBalance','loanBalance'])if(summary[key as keyof typeof summary]!==input.control?.[key])throw Error('A conferência não fechou: '+key);
  return {alreadyImported:false,added,summary};
