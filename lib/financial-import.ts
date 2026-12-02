@@ -35,7 +35,7 @@ export function planFinancialImport(existing:any,input:any){
  for(const r of input.agreements){const record=validateContract(r,true),parent=loanMap.get(r.loanSourceId);if(!parent||parent.clientId!==record.clientId||parent.status!=='Renegociado')throw Error('Acordo sem empréstimo renegociado correspondente.');if(added.agreements.some((a:any)=>a.loanId===parent.id))throw Error('Dois acordos para a mesma dívida.');record.loanId=parent.id;agreementMap.set(r.sourceId,record);added.agreements.push(record);}
  for(const l of added.loans)if(l.status==='Renegociado'&&!added.agreements.some((a:any)=>a.loanId===l.id))throw Error('Empréstimo renegociado sem acordo.');
  for(const p of input.payments){
-  if(!origin(p.sourceId)||seen.has(p.sourceId)||!cents(p.amount)||p.amount<=0||!date(p.date)||!['Juros','Parcela','Quitação'].includes(p.type))throw Error('Pagamento inválido ou repetido.');seen.add(p.sourceId);
+  if(!origin(p.sourceId)||seen.has(p.sourceId)||!cents(p.amount)||p.amount<=0||!date(p.date)||!['Juros','Parcela','Quitação'].includes(p.type)||(p.interestAmount!==undefined&&(!cents(p.interestAmount)||p.interestAmount>p.amount)))throw Error('Pagamento inválido ou repetido.');seen.add(p.sourceId);
   const contract=p.agreement?agreementMap.get(p.contractSourceId):loanMap.get(p.contractSourceId);
   if(!contract&&!p.unresolvedSourceLoanId)throw Error('Pagamento sem vínculo nem identificação da pendência.');
   if(p.agreement&&!contract)throw Error('Pagamento de acordo sem acordo correspondente.');
