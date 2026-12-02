@@ -14,7 +14,7 @@ export function reversePayment(data:any,a:any){
  const problem=reversalProblem(data,p);if(problem)throw Error(problem);
  const reason=String(a.reason||'').trim();if(a.confirmation!=='ESTORNAR'||reason.length<3||reason.length>1000)throw Error('Informe o motivo e digite ESTORNAR.');
  const l=(p.agreement?data.agreements:data.loans).find((l:any)=>l.id===p.loanId);
- l.installments=structuredClone(p.undo.before.installments);l.status=p.undo.before.status;l.capitalSettled=p.undo.before.capitalSettled;
+ l.installments=structuredClone(p.undo.before.installments);l.status=p.undo.before.status;if(Object.hasOwn(p.undo.before,'capitalSettled'))l.capitalSettled=p.undo.before.capitalSettled;else delete l.capitalSettled;
  p.deleted=true;p.reversedAt=new Date().toISOString();p.reversalReason=reason;
  return true;
 }
