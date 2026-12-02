@@ -15,12 +15,12 @@ export async function GET(req:Request){
    const backup=await readBackup((env.BUCKET ?? env.DB),backupOwner,download);
    return new Response(JSON.stringify(backup.data,null,2),{headers:{'Content-Type':'application/json','Cache-Control':'no-store','Content-Disposition':'attachment; filename="credit-control-backup-v'+backup.version+'.json"'}});
   }
-  let warning='',backupStatus:any={state:row?'pending':'empty'};
-  try{if(row){const copy=await snapshotAccount((env.BUCKET ?? env.DB),backupOwner,row,'verificação do backup');backupStatus={state:'verified',...copy};}}
+  let warning=env.BUCKET?'':'As cópias atuais estão no mesmo banco D1. Elas têm integridade verificada, mas não são uma cópia independente contra perda do banco.';const independentStorage=!!env.BUCKET;let backupStatus:any={state:row?'pending':'empty',independent:independentStorage};
+  try{if(row){const copy=await snapshotAccount((env.BUCKET ?? env.DB),backupOwner,row,'verificação do backup');backupStatus={state:'verified',...copy,independent:independentStorage};}}
   catch{warning='A cópia do estado atual está pendente. Tente Criar cópia agora.';}
   const result=await listBackups((env.BUCKET ?? env.DB),backupOwner,url.searchParams.get('cursor')||undefined);
   if(backupStatus.state==='pending'){const latest=result.items.find(b=>b.valid);if(latest)backupStatus={state:'pending',created:latest.created,version:latest.version};}
-  return json({...result,backupStatus,currentVersion:row?.version||0,hasAccount:!!row,warning});
+  return json({...result,backupStatus,currentVersion:row?.version||0,hasAccount:!!row,warning,storage:independentStorage?'R2':'D1',independentStorage});
  }catch(e:any){return json({error:e.status?e.message:'Não foi possível consultar os backups.'},e.status||503)}
 }
 export async function POST(req:Request){
