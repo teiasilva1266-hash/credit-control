@@ -12,7 +12,7 @@ export function receivedInterest(payments: any[], loans: any[], agreements: any[
     const baseAmount=payment.baseAmount??payment.amount;
     // A previsão dos acordos considera a parcela inteira.
     if (payment.agreement || agreements.some(a => a.id === payment.loanId) || payment.type === 'Juros') {
-      return total + baseAmount;
+      return total + Math.min(baseAmount,Number.isSafeInteger(payment.interestAmount)?Math.max(0,payment.interestAmount):baseAmount);
     }
 
     // Nos empréstimos, mantém a alocação existente: juros antes do capital.
