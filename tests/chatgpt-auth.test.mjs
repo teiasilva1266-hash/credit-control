@@ -147,15 +147,19 @@ test('legacy mode does not fall through to Cloudflare JWT authentication', async
   setHeaders({ 'cf-access-jwt-assertion': await tokenFor() });
   assert.equal(await getChatGPTUser(), null);
 });
-test('missing or invalid mode denies both otherwise valid identity paths', async () => {
-  const token = await tokenFor();
-  for (const config of [{}, { ...accessMode, CREDIT_CONTROL_AUTH_MODE: 'unknown' }]) {
-    configureEnv(config);
-    setHeaders({ ...legacyHeaders(), 'cf-access-jwt-assertion': token });
-    assert.equal(await getChatGPTUser(), null);
-    setHeaders(legacyHeaders());
-    assert.equal(await getChatGPTUser(), null);
-  }
+test('missing mode preserves trusted ChatGPT identity and never enables Access implicitly', async () => {
+  configureEnv({});
+  setHeaders(legacyHeaders());
+  assert.equal((await getChatGPTUser())?.userId, 'existing-oai-account-id');
+  setHeaders({ 'cf-access-jwt-assertion': await tokenFor() });
+  assert.equal(await getChatGPTUser(), null);
+});
+test('unknown mode denies both otherwise valid identity paths', async () => {
+  configureEnv({ ...accessMode, CREDIT_CONTROL_AUTH_MODE: 'unknown' });
+  setHeaders({ ...legacyHeaders(), 'cf-access-jwt-assertion': await tokenFor() });
+  assert.equal(await getChatGPTUser(), null);
+  setHeaders(legacyHeaders());
+  assert.equal(await getChatGPTUser(), null);
 });
 test('request headers cannot switch the configured authentication mode', async () => {
   configureEnv(accessMode);
@@ -165,9 +169,9 @@ test('request headers cannot switch the configured authentication mode', async (
   setHeaders({ ...legacyHeaders(), 'x-credit-control-auth-mode': 'cloudflare-access' });
   assert.equal((await getChatGPTUser())?.userId, 'existing-oai-account-id');
 });
-test('legacy headers are not accepted unless legacy mode is explicitly configured', async () => {
+test('missing mode retains the existing ChatGPT-hosted identity contract', async () => {
   configureEnv({});
-  setHeaders({ ...legacyHeaders(), 'x-credit-control-auth-mode': 'chatgpt-legacy' });
-  assert.equal(await getChatGPTUser(), null);
+  setHeaders({ ...legacyHeaders(), 'x-credit-control-auth-mode': 'cloudflare-access' });
+  assert.equal((await getChatGPTUser())?.userId, 'existing-oai-account-id');
 });
 
