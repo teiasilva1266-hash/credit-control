@@ -8,9 +8,11 @@ function database(){
  const sql=new DatabaseSync(':memory:');
  sql.exec('CREATE TABLE credit_accounts(owner TEXT PRIMARY KEY,data TEXT NOT NULL,version INTEGER NOT NULL,backup_owner TEXT NOT NULL DEFAULT \'\',transfer_id TEXT)');
  sql.exec("CREATE TABLE credit_account_transfers(id TEXT PRIMARY KEY,source_owner TEXT NOT NULL,target_owner TEXT,target_email TEXT,target_name TEXT,token_hash TEXT UNIQUE,status TEXT NOT NULL,expected_version INTEGER,created_at INTEGER NOT NULL,expires_at INTEGER NOT NULL,accepted_at INTEGER,completed_at INTEGER)");
+ sql.exec('CREATE TABLE credit_account_backups(owner TEXT NOT NULL,id TEXT NOT NULL,created TEXT NOT NULL,version INTEGER NOT NULL,reason TEXT NOT NULL,checksum TEXT NOT NULL,valid INTEGER NOT NULL,clients INTEGER NOT NULL DEFAULT 0,loans INTEGER NOT NULL DEFAULT 0,agreements INTEGER NOT NULL DEFAULT 0,payments INTEGER NOT NULL DEFAULT 0,payload TEXT NOT NULL,PRIMARY KEY(owner,id))');
  return {sql,prepare(query){return {bind(...args){return {
   async first(){return sql.prepare(query).get(...args)||null},
-  async run(){const r=sql.prepare(query).run(...args);return {meta:{changes:Number(r.changes)}}}
+  async run(){const r=sql.prepare(query).run(...args);return {meta:{changes:Number(r.changes)}}},
+  async all(){return {results:sql.prepare(query).all(...args)}}
  };}};}};
 }
 
@@ -54,3 +56,5 @@ test('loan creation retry with old version returns committed record without dupl
  const first=await route.POST(req(action));assert.equal(first.status,200);const firstData=await first.json();
  const repeated=await route.POST(req(action));assert.equal(repeated.status,200);const after=await repeated.json();assert.equal(after.version,firstData.version);assert.deepEqual(after.data,firstData.data);assert.equal(after.data.loans.length,1);assert.equal(after.data.audit.length,1);
 });
+
+test('D1 stores and restores backups without R2',async()=>{const db=database();const saved=await snapshotAccount(db,'free-owner',{data:account('saved'),version:2},'before transfer');assert.equal((await listBackups(db,'free-owner')).items.length,1);assert.equal((await readBackup(db,'free-owner',saved.id)).data.clients[0].name,'saved');db.sql.prepare('INSERT INTO credit_accounts(owner,data,version) VALUES(?,?,?)').run('free-owner',account('current'),4);const restored=await restoreAccount(db,db,'free-owner',saved.id,4);assert.equal(restored.version,5);assert.deepEqual((await listBackups(db,'free-owner')).items.map(item=>item.version),[5,4,2]);});

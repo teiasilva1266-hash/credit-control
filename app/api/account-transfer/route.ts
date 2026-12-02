@@ -8,7 +8,7 @@ const ttl=15*60*1000;
 const digest=async(value:string)=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value)))).map(v=>v.toString(16).padStart(2,'0')).join('');
 const newCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(32))).map(v=>v.toString(16).padStart(2,'0')).join('');
 async function hasBackups(owner:string){
- const page=await listBackups(env.BUCKET,owner);
+ const page=await listBackups((env.BUCKET ?? env.DB),owner);
  return page.items.length>0||!!page.cursor;
 }
 async function statusFor(userId:string){
@@ -44,7 +44,7 @@ export async function POST(req:Request){
    const row:any=await env.DB!.prepare('SELECT data,version,backup_owner FROM credit_accounts WHERE owner=?').bind(user.userId).first();
    if(!row)return json({error:'Não há dados cadastrados nesta conta para transferir.'},409);
    const backupOwner=row.backup_owner||user.userId;
-   await snapshotAccount(env.BUCKET,backupOwner,row,'antes da transferência');
+   await snapshotAccount((env.BUCKET ?? env.DB),backupOwner,row,'antes da transferência');
    const id=crypto.randomUUID(),code=newCode(),expiresAt=now+ttl;
    await env.DB!.prepare("INSERT INTO credit_account_transfers(id,source_owner,status,token_hash,created_at,expires_at) VALUES(?,?,'pending',?,?,?)").bind(id,user.userId,await digest(code),now,expiresAt).run();
    return json({code,expiresAt,message:'Guarde este código e informe à outra conta. Ele só pode ser usado uma vez.'},201);
@@ -61,7 +61,7 @@ export async function POST(req:Request){
    const source:any=await env.DB!.prepare('SELECT data,version,backup_owner FROM credit_accounts WHERE owner=?').bind(transfer.source_owner).first();
    if(!source)return json({error:'A conta de origem não está mais disponível. Nada foi alterado.'},409);
    const sourceBackupOwner=source.backup_owner||transfer.source_owner;
-   await snapshotAccount(env.BUCKET,sourceBackupOwner,source,'confirmação da conta de destino');
+   await snapshotAccount((env.BUCKET ?? env.DB),sourceBackupOwner,source,'confirmação da conta de destino');
    const result=await env.DB!.prepare("UPDATE credit_account_transfers SET target_owner=?,target_email=?,target_name=?,status='accepted',token_hash=NULL,expected_version=?,accepted_at=? WHERE id=? AND status='pending' AND expires_at>? AND EXISTS(SELECT 1 FROM credit_accounts WHERE owner=? AND version=?) AND NOT EXISTS(SELECT 1 FROM credit_accounts WHERE owner=?)").bind(user.userId,user.email,user.displayName,source.version,now,transfer.id,now,transfer.source_owner,source.version,user.userId).run();
    if(!result.meta.changes)return json({error:'A conta mudou durante a confirmação. Peça um novo código e tente novamente.'},409);
    return json({status:'accepted',message:'Conta de destino confirmada. O titular atual precisa finalizar a transferência.'});
@@ -75,7 +75,7 @@ export async function POST(req:Request){
    const targetRow=await env.DB!.prepare('SELECT owner FROM credit_accounts WHERE owner=?').bind(transfer.target_owner).first();
    if(targetRow||await hasBackups(transfer.target_owner))return json({error:'A conta de destino agora contém dados ou cópias. Nada foi transferido.'},409);
    const backupOwner=source.backup_owner||user.userId;
-   await snapshotAccount(env.BUCKET,backupOwner,source,'imediatamente antes da transferência');
+   await snapshotAccount((env.BUCKET ?? env.DB),backupOwner,source,'imediatamente antes da transferência');
    const results=await env.DB!.batch([
     env.DB!.prepare("UPDATE credit_accounts SET owner=?,backup_owner=?,transfer_id=?,version=version+1 WHERE owner=? AND version=? AND NOT EXISTS(SELECT 1 FROM credit_accounts WHERE owner=?) AND EXISTS(SELECT 1 FROM credit_account_transfers WHERE id=? AND status='accepted' AND source_owner=? AND target_owner=? AND expected_version=? AND expires_at>?)").bind(transfer.target_owner,backupOwner,transfer.id,user.userId,transfer.expected_version,transfer.target_owner,transfer.id,user.userId,transfer.target_owner,transfer.expected_version,now),
     env.DB!.prepare("UPDATE credit_account_transfers SET status='completed',completed_at=? WHERE id=? AND status='accepted' AND source_owner=? AND target_owner=? AND EXISTS(SELECT 1 FROM credit_accounts WHERE owner=? AND transfer_id=?)").bind(now,transfer.id,user.userId,transfer.target_owner,transfer.target_owner,transfer.id)

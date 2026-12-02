@@ -1,5 +1,5 @@
 import {sql} from 'drizzle-orm';
-import {index,integer,sqliteTable,text,uniqueIndex} from 'drizzle-orm/sqlite-core';
+import {index,integer,primaryKey,sqliteTable,text,uniqueIndex} from 'drizzle-orm/sqlite-core';
 
 export const accounts=sqliteTable('credit_accounts',{
   owner:text('owner').primaryKey(),
@@ -29,3 +29,19 @@ export const accountTransfers=sqliteTable('credit_account_transfers',{
   index('credit_account_transfers_source_status').on(table.sourceOwner,table.status),
   index('credit_account_transfers_target_status').on(table.targetOwner,table.status),
 ]);
+
+
+export const accountBackups=sqliteTable('credit_account_backups',{
+  owner:text('owner').notNull(),
+  id:text('id').notNull(),
+  created:text('created').notNull(),
+  version:integer('version').notNull(),
+  reason:text('reason').notNull(),
+  checksum:text('checksum').notNull(),
+  valid:integer('valid').notNull(),
+  clients:integer('clients').notNull(),
+  loans:integer('loans').notNull(),
+  agreements:integer('agreements').notNull(),
+  payments:integer('payments').notNull(),
+  payload:text('payload').notNull(),
+},table=>[primaryKey({columns:[table.owner,table.id]})]);
