@@ -45,3 +45,9 @@ test('preserves a Só Juros loan as settled when history contains an explicit fu
  assert.equal(plan.added.loans[0].status,'Quitado');
  assert.equal(plan.summary.loanBalance,0);
 });
+\ntest('rejects an imported interest allocation above the received payment without mutation',()=>{
+ const d=base(),p=payload(),before=structuredClone(d);
+ p.payments[0].interestAmount=p.payments[0].amount+1;
+ assert.throws(()=>planFinancialImport(d,p),/Pagamento inválido/);
+ assert.deepEqual(d,before);
+});
