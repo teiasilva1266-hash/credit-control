@@ -5,8 +5,8 @@ import { readExecutionProfile } from "./scripts/execution-profile.mjs";
 import { sites } from "./build/sites-vite-plugin";
 import { connectorPreview } from "./build/connector-preview-plugin.mjs";
 
-const SITE_CREATOR_PLACEHOLDER_DATABASE_ID =
-  "00000000-0000-4000-8000-000000000000";
+const CREDIT_CONTROL_D1_DATABASE_ID =
+  "bc9eb927-0c84-4592-b604-8256274872f9";
 
 const { d1 } = hostingConfig;
 
