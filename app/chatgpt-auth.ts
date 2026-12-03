@@ -196,8 +196,13 @@ export function chatGPTSignInPath(returnTo: string): string {
   return "/entrar?return_to=" + encodeURIComponent(safeReturnTo);
 }
 
+export function isCloudflareAccessMode(): boolean {
+  return (env as unknown as AuthRuntimeEnv).CREDIT_CONTROL_AUTH_MODE === "cloudflare-access";
+}
+
 export function chatGPTSignOutPath(returnTo = "/"): string {
   const safeReturnTo = safeRelativeReturnPath(returnTo);
+  if (!isCloudflareAccessMode()) return safeReturnTo;
   return "/cdn-cgi/access/logout?returnTo=" + encodeURIComponent(safeReturnTo);
 }
 
