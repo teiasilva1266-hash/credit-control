@@ -7,7 +7,7 @@ services:
     branch: migration/v48-render-staging
     buildCommand: pnpm install --no-frozen-lockfile && pnpm build
     startCommand: pnpm start
-    autoDeployTrigger: off
+    autoDeployTrigger: 'off'
     healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV
