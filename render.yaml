@@ -1,0 +1,36 @@
+services:
+  - type: web
+    name: credit-control-v48-staging
+    runtime: node
+    region: virginia
+    plan: 0.5c-512mb
+    branch: migration/v48-render-staging
+    buildCommand: pnpm install --no-frozen-lockfile && pnpm build
+    startCommand: pnpm start
+    autoDeployTrigger: off
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: credit-control-v48-db
+          property: connectionString
+      - key: CC_OWNER_ID
+        value: credit-control-owner-v48
+      - key: CC_OWNER_EMAIL
+        sync: false
+      - key: CC_OWNER_DISPLAY_NAME
+        sync: false
+      - key: CC_BASIC_AUTH_USER
+        sync: false
+      - key: CC_BASIC_AUTH_PASSWORD
+        sync: false
+
+databases:
+  - name: credit-control-v48-db
+    databaseName: credit_control
+    user: credit_control_owner
+    region: virginia
+    plan: 0.1c-256mb
+    postgresMajorVersion: "18"
