@@ -13,7 +13,7 @@ const accessMode = { CREDIT_CONTROL_AUTH_MODE: 'cloudflare-access', CF_ACCESS_TE
 
 globalThis.authTestEnv = { ...accessMode };
 globalThis.authTestHeaders = new Headers();
-const { getChatGPTUser } = await import(await moduleUrl(
+const { getChatGPTUser, isCloudflareAccessMode, chatGPTSignOutPath } = await import(await moduleUrl(
   new URL('../app/chatgpt-auth.ts', import.meta.url),
   { 'cloudflare:workers': envModule, 'next/headers': headersModule, 'next/navigation': navigationModule },
 ));
@@ -66,6 +66,17 @@ async function authenticate(changes, key, header) {
 const legacyHeaders = () => ({
   'oai-authenticated-user-id': 'existing-oai-account-id',
   'oai-authenticated-user-email': 'legacy@example.test',
+});
+
+
+test('sign-out uses Cloudflare Access only when that auth mode is explicitly enabled', () => {
+  configureEnv({ CREDIT_CONTROL_AUTH_MODE: 'chatgpt-legacy' });
+  assert.equal(isCloudflareAccessMode(), false);
+  assert.equal(chatGPTSignOutPath('/entrar'), '/entrar');
+
+  configureEnv(accessMode);
+  assert.equal(isCloudflareAccessMode(), true);
+  assert.equal(chatGPTSignOutPath('/entrar'), '/cdn-cgi/access/logout?returnTo=%2Fentrar');
 });
 
 test('valid Access JWT preserves cloudflare-access:<sub> identity', async () => {
