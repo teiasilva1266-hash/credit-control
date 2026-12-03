@@ -41,17 +41,18 @@ let accessKeyCache: { issuer: string; expiresAt: number; keys: AccessJwk[] } | u
 
 export async function getChatGPTUser(): Promise<ChatGPTUser | null> {
   const requestHeaders = await headers();
-  // The authentication mode is controlled only by trusted deployment configuration.
-  const mode = (env as unknown as AuthRuntimeEnv).CREDIT_CONTROL_AUTH_MODE ?? "chatgpt-legacy";
 
+  // Preserve the original ChatGPT account identity whenever the host supplies it.
+  // Cloudflare Access is only a fallback, preventing an accidental new account
+  // from replacing the user's existing wallet identity.
+  const legacyUser = getLegacyChatGPTUser(requestHeaders);
+  if (legacyUser) return legacyUser;
+
+  const mode = (env as unknown as AuthRuntimeEnv).CREDIT_CONTROL_AUTH_MODE ?? "chatgpt-legacy";
   if (mode === "cloudflare-access") {
     const accessAssertion = requestHeaders.get(ACCESS_ASSERTION_HEADER);
     if (!accessAssertion?.trim()) return null;
     return getCloudflareAccessUser(accessAssertion);
-  }
-
-  if (mode === "chatgpt-legacy") {
-    return getLegacyChatGPTUser(requestHeaders);
   }
 
   return null;
