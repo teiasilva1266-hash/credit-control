@@ -4,7 +4,9 @@
   "features": {
     "ghcr.io/devcontainers/features/git:1": {}
   },
-  "forwardPorts": [5173],
+  "forwardPorts": [
+    5173
+  ],
   "containerEnv": {
     "CREDIT_CONTROL_LOCAL_ONLY": "1"
   },
@@ -16,7 +18,7 @@
     }
   },
   "postCreateCommand": "corepack enable && corepack prepare pnpm@11.25.0 --activate && pnpm install --frozen-lockfile",
-  "postAttachCommand": "bash -lc 'if ! pgrep -f \"vinext.*dev\" >/dev/null; then nohup pnpm dev -- --host 0.0.0.0 > /tmp/credit-control-dev.log 2>&1 & fi'",
+  "postAttachCommand": "bash -lc 'if ! pgrep -f \"[v]inext.*dev\" >/dev/null; then nohup pnpm dev -- --host 0.0.0.0 > /tmp/credit-control-dev.log 2>&1 & fi'",
   "customizations": {
     "vscode": {
       "extensions": [
