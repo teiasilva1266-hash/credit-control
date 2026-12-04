@@ -62,3 +62,32 @@ Os comandos de CI não serão adivinhados. Em princípio, o deploy usará a vers
 - Git integration: https://developers.cloudflare.com/workers/ci-cd/builds/git-integration/
 - Build branches e previews: https://developers.cloudflare.com/workers/ci-cd/builds/build-branches/
 - Build configuration: https://developers.cloudflare.com/workers/ci-cd/builds/configuration/
+
+## Implementação alternativa preparada no GitHub
+
+Em 2026-12-04 foi adicionada uma configuração de staging em `vite.config.ts`:
+- `CREDIT_CONTROL_DEPLOY_TARGET=staging` seleciona o Worker `credit-control-staging`.
+- O build de staging exige `CLOUDFLARE_ACCOUNT_ID` e `CREDIT_CONTROL_STAGING_D1_DATABASE_ID`.
+- Se qualquer valor estiver ausente, o build falha de forma explícita; não há fallback para o banco de produção.
+- O modo local padrão continua usando a configuração já existente, sem alterar o destino de produção.
+
+Foi adicionado `.github/workflows/credit-control-staging.yml`:
+- executa instalação congelada, testes e lint ao receber push na branch de staging;
+- só tenta build/deploy se os três secrets abaixo estiverem configurados;
+- o deploy é direcionado ao arquivo Wrangler gerado pelo build e só roda nessa branch;
+- sem secrets, a execução valida o código e informa que nenhum deploy foi feito.
+
+### Secrets necessários no repositório GitHub
+
+Configurar em Settings → Secrets and variables → Actions:
+- `CLOUDFLARE_API_TOKEN`: token com permissões necessárias para publicar Workers e consultar o D1 vinculado;
+- `CLOUDFLARE_ACCOUNT_ID`: ID da conta Cloudflare que contém o projeto;
+- `CREDIT_CONTROL_STAGING_D1_DATABASE_ID`: ID do banco D1 exclusivo de staging.
+
+Não reutilizar o ID `bc9eb927-0c84-4592-b604-8256274872f9`, que pertence ao banco de produção `credit-control-db`.
+
+### Bloqueio administrativo encontrado
+
+A conexão Cloudflare atualmente vinculada à conta pessoal permite leitura, mas a tentativa de criar o D1 de staging retornou HTTP 401, erro Cloudflare 10000: falta o escopo `d1.write`. A janela de reconexão do aplicativo também apresenta erro de URL de configuração. Nenhum banco de staging foi criado e nenhum deploy foi executado.
+
+Para criação do D1 via API, a conexão precisa conceder D1 Write. Alternativamente, criar manualmente um D1 chamado `credit-control-staging-db` no painel Cloudflare e copiar seu ID para o secret acima. Isso não requer alterar o banco atual.
