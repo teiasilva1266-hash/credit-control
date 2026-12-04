@@ -7,6 +7,7 @@ import { connectorPreview } from "./build/connector-preview-plugin.mjs";
 
 const { d1 } = hostingConfig;
 const stagingDeploy = process.env.CREDIT_CONTROL_DEPLOY_TARGET === "staging";
+const localOnly = process.env.CREDIT_CONTROL_LOCAL_ONLY === "1";
 const stagingDatabaseId = process.env.CREDIT_CONTROL_STAGING_D1_DATABASE_ID;
 const cloudflareAccountId = process.env.CLOUDFLARE_ACCOUNT_ID;
 
@@ -16,10 +17,12 @@ if (stagingDeploy && (!stagingDatabaseId || !cloudflareAccountId)) {
   );
 }
 
-const workerName = stagingDeploy ? "credit-control-staging" : "credit-control";
+const workerName = stagingDeploy ? "credit-control-staging" : localOnly ? "credit-control-local" : "credit-control";
 const databaseId = stagingDeploy
   ? stagingDatabaseId
-  : "bc9eb927-0c84-4592-b604-8256274872f9";
+  : localOnly
+    ? "00000000-0000-0000-0000-000000000000"
+    : "bc9eb927-0c84-4592-b604-8256274872f9";
 
 // macOS Seatbelt blocks FSEvents, so Codex previews need polling for HMR.
 const isCodexSeatbeltSandbox = process.env.CODEX_SANDBOX === "seatbelt";
