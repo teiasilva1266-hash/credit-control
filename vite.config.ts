@@ -5,26 +5,37 @@ import { readExecutionProfile } from "./scripts/execution-profile.mjs";
 import { sites } from "./build/sites-vite-plugin";
 import { connectorPreview } from "./build/connector-preview-plugin.mjs";
 
-const CREDIT_CONTROL_D1_DATABASE_ID =
-  "bc9eb927-0c84-4592-b604-8256274872f9";
-
 const { d1 } = hostingConfig;
+const stagingDeploy = process.env.CREDIT_CONTROL_DEPLOY_TARGET === "staging";
+const stagingDatabaseId = process.env.CREDIT_CONTROL_STAGING_D1_DATABASE_ID;
+const cloudflareAccountId = process.env.CLOUDFLARE_ACCOUNT_ID;
+
+if (stagingDeploy && (!stagingDatabaseId || !cloudflareAccountId)) {
+  throw new Error(
+    "Staging deploy blocked: set CLOUDFLARE_ACCOUNT_ID and CREDIT_CONTROL_STAGING_D1_DATABASE_ID. Production D1 is never used as a staging fallback.",
+  );
+}
+
+const workerName = stagingDeploy ? "credit-control-staging" : "credit-control";
+const databaseId = stagingDeploy
+  ? stagingDatabaseId
+  : "bc9eb927-0c84-4592-b604-8256274872f9";
 
 // macOS Seatbelt blocks FSEvents, so Codex previews need polling for HMR.
 const isCodexSeatbeltSandbox = process.env.CODEX_SANDBOX === "seatbelt";
 const managedLinux = readExecutionProfile() === "managed-linux";
 
 const localBindingConfig = {
-  name: "credit-control",
-  account_id: "307e5bbabe66367e68c7663bce19c92c",
+  name: workerName,
+  account_id: cloudflareAccountId ?? "307e5bbabe66367e68c7663bce19c92c",
   main: "./build/sites-worker.ts",
   compatibility_flags: ["nodejs_compat"],
   d1_databases: d1
     ? [
         {
           binding: d1,
-          database_name: "credit-control-db",
-          database_id: CREDIT_CONTROL_D1_DATABASE_ID,
+          database_name: stagingDeploy ? "credit-control-staging-db" : "credit-control-db",
+          database_id: databaseId,
         },
       ]
     : [],
