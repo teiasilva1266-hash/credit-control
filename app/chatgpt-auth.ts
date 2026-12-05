@@ -16,10 +16,12 @@ type AccessClaims = {
   sub?: string;
   email?: string;
   name?: string;
+  type?: string;
   exp?: number;
   nbf?: number;
 };
-type AccessRuntimeEnv = {
+type AuthRuntimeEnv = {
+  CREDIT_CONTROL_AUTH_MODE?: string;
   CF_ACCESS_TEAM_DOMAIN?: string;
   CF_ACCESS_AUD?: string;
 };
@@ -34,20 +36,29 @@ const SIGN_IN_PATH = "/signin-with-chatgpt";
 const SIGN_OUT_PATH = "/signout-with-chatgpt";
 const CALLBACK_PATH = "/callback";
 const JWKS_CACHE_MS = 5 * 60 * 1000;
-const DEFAULT_ACCESS_ISSUER = "https://tiny-fog-2bd9.cloudflareaccess.com";
-const DEPLOYED_ACCESS_EMAILS = new Set([
-  "salvadorcapixaba@gmail.com",
-  "teiasilva1266@gmail.com",
-]);
 
 let accessKeyCache: { issuer: string; expiresAt: number; keys: AccessJwk[] } | undefined;
 
 export async function getChatGPTUser(): Promise<ChatGPTUser | null> {
   const requestHeaders = await headers();
-  const accessAssertion = requestHeaders.get(ACCESS_ASSERTION_HEADER);
-  if (accessAssertion) return getCloudflareAccessUser(accessAssertion);
+  const mode = (env as unknown as AuthRuntimeEnv).CREDIT_CONTROL_AUTH_MODE ?? "chatgpt-legacy";
 
-  // Preserve identity handling for the existing ChatGPT-hosted deployment.
+  // Keep authentication modes explicit: Access mode must validate its JWT,
+  // while the legacy mode keeps the original ChatGPT account ID for its wallet.
+  if (mode === "cloudflare-access") {
+    const accessAssertion = requestHeaders.get(ACCESS_ASSERTION_HEADER);
+    if (!accessAssertion?.trim()) return null;
+    return getCloudflareAccessUser(accessAssertion);
+  }
+
+  if (mode === "chatgpt-legacy") {
+    return getLegacyChatGPTUser(requestHeaders);
+  }
+
+  return null;
+}
+
+function getLegacyChatGPTUser(requestHeaders: Headers): ChatGPTUser | null {
   const userId = requestHeaders.get(USER_ID_HEADER);
   const email = requestHeaders.get(USER_EMAIL_HEADER);
   if (!userId || !email) return null;
@@ -63,9 +74,10 @@ export async function getChatGPTUser(): Promise<ChatGPTUser | null> {
 }
 
 async function getCloudflareAccessUser(token: string): Promise<ChatGPTUser | null> {
-  const runtimeEnv = env as unknown as AccessRuntimeEnv;
-  const issuer = normalizeTeamDomain(runtimeEnv.CF_ACCESS_TEAM_DOMAIN) ?? DEFAULT_ACCESS_ISSUER;
+  const runtimeEnv = env as unknown as AuthRuntimeEnv;
+  const issuer = normalizeTeamDomain(runtimeEnv.CF_ACCESS_TEAM_DOMAIN);
   const audience = runtimeEnv.CF_ACCESS_AUD?.trim();
+  if (!issuer || !audience) return null;
 
   try {
     const parts = token.split(".");
@@ -73,16 +85,21 @@ async function getCloudflareAccessUser(token: string): Promise<ChatGPTUser | nul
     const protectedHeader = decodeJson<{ alg?: string; kid?: string }>(parts[0]);
     const claims = decodeJson<AccessClaims>(parts[1]);
     if (protectedHeader.alg !== "RS256" || !protectedHeader.kid) return null;
-    if (claims.iss !== issuer || (audience && !claimHasAudience(claims.aud, audience))) return null;
+    if (claims.iss !== issuer || !claimHasAudience(claims.aud, audience)) return null;
 
     const now = Math.floor(Date.now() / 1000);
     if (
+      claims.type !== "app" ||
       typeof claims.exp !== "number" ||
+      !Number.isFinite(claims.exp) ||
       claims.exp <= now ||
-      (typeof claims.nbf === "number" && claims.nbf > now) ||
-      !claims.sub ||
-      !claims.email ||
-      (!audience && !DEPLOYED_ACCESS_EMAILS.has(claims.email.toLowerCase()))
+      typeof claims.nbf !== "number" ||
+      !Number.isFinite(claims.nbf) ||
+      claims.nbf > now ||
+      typeof claims.sub !== "string" ||
+      !claims.sub.trim() ||
+      typeof claims.email !== "string" ||
+      !claims.email.trim()
     ) return null;
 
     const jwk = (await getAccessKeys(issuer)).find(key => key.kid === protectedHeader.kid);
@@ -136,6 +153,9 @@ function normalizeTeamDomain(value?: string): string | null {
     const url = new URL(value.includes("://") ? value : "https://" + value.trim());
     if (
       url.protocol !== "https:" ||
+      url.username ||
+      url.password ||
+      url.port ||
       !url.hostname.endsWith(".cloudflareaccess.com") ||
       url.pathname !== "/" ||
       url.search ||
@@ -177,8 +197,13 @@ export function chatGPTSignInPath(returnTo: string): string {
   return "/entrar?return_to=" + encodeURIComponent(safeReturnTo);
 }
 
+export function isCloudflareAccessMode(): boolean {
+  return (env as unknown as AuthRuntimeEnv).CREDIT_CONTROL_AUTH_MODE === "cloudflare-access";
+}
+
 export function chatGPTSignOutPath(returnTo = "/"): string {
   const safeReturnTo = safeRelativeReturnPath(returnTo);
+  if (!isCloudflareAccessMode()) return safeReturnTo;
   return "/cdn-cgi/access/logout?returnTo=" + encodeURIComponent(safeReturnTo);
 }
 
