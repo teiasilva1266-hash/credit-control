@@ -1,7 +1,7 @@
 import {env} from 'cloudflare:workers';
 import {getChatGPTUser} from '../../chatgpt-auth';
 import {listBackups,readBackup,restoreAccount,snapshotAccount} from '../../../lib/backups';
-import {validateUploadedBackup} from '../../../lib/backup-upload';
+import {validateUploadedBackup} from '../../../lib/backup-upload.mjs';
 import {wasTransferredOut} from '../../../lib/account-transfer-access';
 
 const json=(value:any,status=200)=>Response.json(value,{status,headers:{'Cache-Control':'no-store'}});
