@@ -2,7 +2,7 @@ name: Credit Control verification
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, fix/ceo-admin-recovery-tests]
   push:
     branches: [main, feature/carteira-inadimplentes, feature/ceo-restore-records]
 
@@ -44,7 +44,7 @@ jobs:
         run: |
           git fetch --no-tags origin main
           mapfile -t changed_files < <(git diff --name-only --diff-filter=ACMRT origin/main...HEAD -- '*.js' '*.jsx' '*.ts' '*.tsx')
-          if (("${#changed_files[@]}")); then
+          if (( "${#changed_files[@]}" )); then
             pnpm exec eslint --format json "${changed_files[@]}" > eslint-results.json || true
             node --input-type=module <<'NODE'
           import fs from 'node:fs';
