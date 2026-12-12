@@ -25,5 +25,6 @@ export function reconcilePortfolio(data:any){
  if(unlinked.length)issues.push({status:'incerto',category:'Histórico sem vínculo',count:unlinked.length,description:'Recebimentos sem contrato atual correspondente. Conferir origem; nenhum registro foi alterado.'});
  const overdue=contracts.flatMap((c:any)=> (c.installments||[]).filter((p:any)=>p.amount>p.paid&&dateOk(p.due)).map((p:any)=>({contractId:c.id,clientId:c.clientId,due:p.due,amount:p.amount-p.paid,agreement:agreements.some((a:any)=>a.id===c.id)})));
  const archivedClients=new Set(clients.filter((c:any)=>!c.deleted&&c.recoveryArchivedAt).map((c:any)=>c.id));
- return {issues,counts:{clients:clients.filter((c:any)=>!c.deleted&&!c.recoveryArchivedAt).length,loans:loans.filter((l:any)=>!l.deleted&&!archivedClients.has(l.clientId)&&l.status!=='Quitado'&&l.status!=='Renegociado').length,agreements:agreements.filter((a:any)=>!a.deleted&&!archivedClients.has(a.clientId)&&a.status!=='Quitado').length,payments:payments.length,overdue:overdue.length},overdue};
+ const operationalOverdue=overdue.filter((p:any)=>!archivedClients.has(p.clientId));
+ return {issues,counts:{clients:clients.filter((c:any)=>!c.deleted&&!c.recoveryArchivedAt).length,loans:loans.filter((l:any)=>!l.deleted&&!archivedClients.has(l.clientId)&&l.status!=='Quitado'&&l.status!=='Renegociado').length,agreements:agreements.filter((a:any)=>!a.deleted&&!archivedClients.has(a.clientId)&&a.status!=='Quitado').length,payments:payments.length,overdue:operationalOverdue.length},overdue};
 }
