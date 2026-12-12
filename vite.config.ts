@@ -8,14 +8,14 @@ import { connectorPreview } from "./build/connector-preview-plugin.mjs";
 const CREDIT_CONTROL_D1_DATABASE_ID =
   "bc9eb927-0c84-4592-b604-8256274872f9";
 
-const { d1 } = hostingConfig;
+const { d1 } = hostingConfig as typeof hostingConfig & { d1?: string };
 
 // macOS Seatbelt blocks FSEvents, so Codex previews need polling for HMR.
 const isCodexSeatbeltSandbox = process.env.CODEX_SANDBOX === "seatbelt";
 const managedLinux = readExecutionProfile() === "managed-linux";
 
 const localBindingConfig = {
-  name: "credit-control-novo",
+  name: "credit-control",
   account_id: "307e5bbabe66367e68c7663bce19c92c",
   main: "./build/sites-worker.ts",
   compatibility_flags: ["nodejs_compat"],
