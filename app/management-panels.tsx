@@ -4,14 +4,15 @@ import {creditForecast} from '../lib/forecast';
 import {receivedInterest} from '../lib/received-interest';
 import {uniquePayments} from '../lib/payments';
 import {reconcilePortfolio} from '../lib/reconciliation';
-import {today} from '../lib/credit';
+import {today,nextDate} from '../lib/credit';
 const brl=(v:number)=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(v/100);
 export function GuerrilhaPanel({data,now}:{data:any,now:Date|null}){
  const audit=reconcilePortfolio(data,today()),month=today().slice(0,7);
  const payments=uniquePayments(data.payments||[]).filter((p:any)=>p.date?.slice(0,7)===month);
  const received=payments.reduce((sum:number,p:any)=>sum+Number(p.amount||0),0);
- const forecast=creditForecast(data.loans||[],data.agreements||[]);
- const metrics=[['Clientes cadastrados',audit.counts.clients],['Empréstimos ativos',audit.counts.loans],['Acordos ativos',audit.counts.agreements],['Parcelas vencidas',audit.counts.overdue],['Recebido neste mês',brl(received)],['Juros recebidos neste mês',brl(receivedInterest(data.payments||[],data.loans||[],data.agreements||[],month))]];
+ const forecast=creditForecast(data.loans||[],data.agreements||[]),weekEnd=nextDate(today(),1,'Semanal');
+ const agreementsDue=(data.agreements||[]).filter((a:any)=>!a.deleted&&a.status!=='Quitado'&&a.installments?.some((p:any)=>p.amount>p.paid&&p.due>=today()&&p.due<=weekEnd)).length;
+ const metrics=[['Clientes cadastrados',audit.counts.clients],['Empréstimos ativos',audit.counts.loans],['Acordos ativos',audit.counts.agreements],['Acordos próximos em 7 dias',agreementsDue],['Parcelas vencidas',audit.counts.overdue],['Recebido neste mês',brl(received)],['Juros recebidos neste mês',brl(receivedInterest(data.payments||[],data.loans||[],data.agreements||[],month))]];
  return <section className="panel"><h2>Painel Guerrilha</h2><div className="panel-body"><p className="muted">Indicadores calculados a partir dos registros atuais. Atualizado em {now?now.toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}):'—'}.</p><div className="stats">{metrics.map(([label,value])=><div key={String(label)}><span>{label}</span><b>{value}</b></div>)}</div><p className="muted">Previsão atualmente em aberto: {brl(forecast.total)}. Este valor é saldo previsto, não recebimento realizado.</p></div></section>;
 }
 export function ReconciliationPanel({data}:{data:any}){
