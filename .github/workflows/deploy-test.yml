@@ -65,9 +65,19 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for migration in drizzle/*.sql; do
-            echo "Applying $migration to $TEST_DB_NAME"
-            pnpm exec wrangler d1 execute "$TEST_DB_NAME" --remote --file="$migration"
-          done
+          # Never replay CREATE/ALTER statements against an already initialized test database.
+          SCHEMA_STATUS="$(pnpm exec wrangler d1 execute "$TEST_DB_NAME" --remote --command="SELECT CASE WHEN COUNT(*) = 3 THEN 'READY' WHEN COUNT(*) = 0 THEN 'EMPTY' ELSE 'INCOMPLETE' END AS status FROM sqlite_master WHERE type = 'table' AND name IN ('credit_accounts', 'credit_account_transfers', 'credit_account_backups');")"
+          if grep -q "READY" <<<"$SCHEMA_STATUS"; then
+            echo "Test database schema already initialized; skipping migrations."
+          elif grep -q "EMPTY" <<<"$SCHEMA_STATUS"; then
+            for migration in drizzle/*.sql; do
+              echo "Applying $migration to $TEST_DB_NAME"
+              pnpm exec wrangler d1 execute "$TEST_DB_NAME" --remote --file="$migration"
+            done
+          else
+            echo "Test database has a partial schema. Refusing to replay migrations automatically."
+            echo "$SCHEMA_STATUS"
+            exit 1
+          fi
       - name: Deploy test Worker
         run: pnpm exec wrangler deploy --config dist/server/wrangler.json
