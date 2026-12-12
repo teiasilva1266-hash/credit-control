@@ -123,7 +123,7 @@ export function planFinancialReconciliation(data: any, input: {
         ...future[index], number: paid.length + index + 1, amount: 0, capital: 0, interest: 0, paid: 0,
       }));
     } else {
-      const template = schedule(futureCapital, target.rate, futureCount, future[0]?.due || target.start,
+      const firstFutureDue = changes.some((change) => change.field === "start") ? target.start : (future[0]?.due || target.start);\n      const template = schedule(futureCapital, target.rate, futureCount, firstFutureDue,
         target.period, target.system || "Simples", mode);
       regenerated = template.map((item: any, index: number) => ({
         ...item,
