@@ -33,3 +33,18 @@ export function reconcilePortfolio(data:any,date:string){
  const operationalOverdue=overdue.filter((p:any)=>!archivedClients.has(p.clientId));
  return {issues,counts:{clients:clients.filter((c:any)=>!c.deleted&&!c.recoveryArchivedAt).length,loans:loans.filter((l:any)=>!l.deleted&&!archivedClients.has(l.clientId)&&l.status!=='Quitado'&&l.status!=='Renegociado').length,agreements:agreements.filter((a:any)=>!a.deleted&&!archivedClients.has(a.clientId)&&a.status!=='Quitado').length,payments:payments.length,overdue:operationalOverdue.length},overdue};
 }
+
+const csvCell=(value:any)=>{
+ let text=String(value??'');
+ if(/^\\s*[=+@-]/.test(text))text="'"+text;
+ return '"'+text.replace(/"/g,'""')+'"';
+};
+export function reconciliationCsv(audit:any,clients:any[]){
+ const names=new Map((clients||[]).map((c:any)=>[c.id,c.name||'Cliente']));
+ const rows=[
+  ['Status','Categoria','Quantidade','Cliente','Contrato','Vencimento','Valor (centavos)','Detalhe'],
+  ...(audit.issues||[]).map((x:any)=>[x.status,x.category,x.count,'','','','',x.description]),
+  ...(audit.overdue||[]).map((x:any)=>['pendente','Parcela vencida',1,names.get(x.clientId)||'Cliente não localizado',x.contractId,x.due,x.amount,x.agreement?'Acordo':'Empréstimo'])
+ ];
+ return '\\uFEFF'+rows.map(row=>row.map(csvCell).join(';')).join('\\r\\n');
+}
