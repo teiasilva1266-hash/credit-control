@@ -1,4 +1,4 @@
-import { schedule } from "./credit";
+import { schedule, nextDate } from "./credit";
 
 const financialFields = ["principal", "rate", "n", "start", "period", "system", "mode"] as const;
 type FinancialField = typeof financialFields[number];
@@ -45,7 +45,7 @@ export function planFinancialReconciliation(data: any, input: {
     ? [{ field, before: loan[field] ?? null, after: input[field] }] : []);
   if (!changes.length) throw new Error("Nenhuma alteração financeira foi proposta.");
 
-  const target: any = { ...loan };
+  const installments = Array.isArray(loan.installments) ? loan.installments : [];\n  const target: any = { ...loan, n: loan.n ?? installments.length, start: loan.start ?? installments[0]?.due };
   for (const change of changes) target[change.field] = change.after;
   safeAmount(target.principal, "Capital");
   if (typeof target.rate !== "number" || !Number.isFinite(target.rate) || target.rate < 0 || target.rate > 100) throw new Error("Taxa de juros inválida.");
@@ -129,7 +129,7 @@ export function planFinancialReconciliation(data: any, input: {
         ...item,
         id: future[index]?.id || item.id,
         number: paid.length + index + 1,
-        due: future[index]?.due || item.due,
+        due: item.due,
         paid: 0,
       }));
     }
