@@ -16,7 +16,7 @@ export function GuerrilhaPanel({data,now}:{data:any,now:Date|null}){
 }
 export function ReconciliationPanel({data}:{data:any}){
  const current=today().slice(0,7),[month,setMonth]=useState(current),[clientId,setClientId]=useState('Todos'),[kind,setKind]=useState('Todos');
- const audit=reconcilePortfolio(data),clients=(data.clients||[]).filter((c:any)=>!c.deleted).sort((a:any,b:any)=>String(a.name).localeCompare(String(b.name),'pt-BR'));
+ const audit=reconcilePortfolio(data,today()),clients=(data.clients||[]).filter((c:any)=>!c.deleted).sort((a:any,b:any)=>String(a.name).localeCompare(String(b.name),'pt-BR'));
  const contracts=[...(data.loans||[]).filter((x:any)=>!x.deleted).map((x:any)=>({...x,agreement:false})),...(data.agreements||[]).filter((x:any)=>!x.deleted).map((x:any)=>({...x,agreement:true}))];
  const allowed=new Set(contracts.filter((c:any)=>(clientId==='Todos'||c.clientId===clientId)&&(kind==='Todos'||(kind==='Acordos')===c.agreement)).map((c:any)=>c.id));
  const payments=uniquePayments(data.payments||[]).filter((p:any)=>(month==='Todos'||p.date?.slice(0,7)===month)&&(clientId==='Todos'||p.clientId===clientId)&&(kind==='Todos'||(kind==='Acordos')===!!p.agreement));
