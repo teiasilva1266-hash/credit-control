@@ -43,6 +43,9 @@ function fixture() {
     payments: [{
       id: "pay1", loanId: "l1", installmentId: "p1", amount: 6000, interestAmount: 1000,
       touched: [{ id: "p1", paid: 0 }], undo: { before: {}, after: {} },
+    }, {
+      id: "pay2", loanId: "l1", installmentId: "p2", amount: 5500, interestAmount: 500,
+      touched: [{ id: "p2", paid: 0 }], undo: { before: {}, after: {} },
     }],
   };
 }
@@ -56,7 +59,7 @@ test("preserves fully received installments and payments while recalculating onl
   assert.equal(plan.requiresExplicitReview, true);
   assert.equal(plan.history.preservedInstallments, 2);
   assert.equal(plan.history.regeneratedInstallments, 1);
-  assert.equal(plan.history.relatedPayments, 1);
+  assert.equal(plan.history.relatedPayments, 2);
   assert.equal(plan.after.installments[0].id, "p1");
   assert.equal(plan.after.installments[0].paid, 6000);
   assert.equal(plan.after.installments[1].id, "p2");
