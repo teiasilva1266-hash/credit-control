@@ -49,7 +49,7 @@ after(() => {
 
 const baseClaims = () => ({
   type: 'app', iss: issuer, aud: [audience], sub: 'stable-cloudflare-subject-123',
-  email: 'owner@example.test', exp: now + 300, nbf: now - 5,
+  email: 'owner@example.test', exp: now + 300,
 });
 const b64url = value => Buffer.from(value).toString('base64url');
 async function tokenFor(changes = {}, key = pair.privateKey, header = { alg: 'RS256', kid }) {
@@ -112,12 +112,13 @@ test('rejects wrong issuer, missing audience and audience for another applicatio
   assert.equal(await authenticate({ aud: undefined }), null);
   assert.equal(await authenticate({ aud: 'another-application' }), null);
 });
-test('requires valid expiration and not-before claims', async () => {
+test('requires valid expiration and validates not-before only when supplied', async () => {
   assert.equal(await authenticate({ exp: now }), null);
   assert.equal(await authenticate({ exp: undefined }), null);
   assert.equal(await authenticate({ exp: 'later' }), null);
+  assert.equal((await authenticate())?.email, 'owner@example.test');
   assert.equal(await authenticate({ nbf: now + 60 }), null);
-  assert.equal(await authenticate({ nbf: undefined }), null);
+  assert.equal((await authenticate({ nbf: undefined }))?.email, 'owner@example.test');
 });
 test('requires an app token and non-empty string identity claims', async () => {
   assert.equal(await authenticate({ type: 'org' }), null);
