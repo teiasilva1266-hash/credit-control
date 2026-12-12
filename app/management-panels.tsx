@@ -7,7 +7,7 @@ import {reconcilePortfolio} from '../lib/reconciliation';
 import {today} from '../lib/credit';
 const brl=(v:number)=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(v/100);
 export function GuerrilhaPanel({data,now}:{data:any,now:Date|null}){
- const audit=reconcilePortfolio(data),month=today().slice(0,7);
+ const audit=reconcilePortfolio(data,today()),month=today().slice(0,7);
  const payments=uniquePayments(data.payments||[]).filter((p:any)=>p.date?.slice(0,7)===month);
  const received=payments.reduce((sum:number,p:any)=>sum+Number(p.amount||0),0);
  const forecast=creditForecast(data.loans||[],data.agreements||[]);
