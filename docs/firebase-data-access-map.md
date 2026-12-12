@@ -36,7 +36,7 @@ Este documento registra o levantamento do código existente. Não altera runtime
 
 ## Estrutura Firebase candidata
 
-- `users/{uid}/account/current`: documento do estado da conta e versão.
+- `accounts/{uid}`: documento do estado da conta, versão, titular do backup e marcador de transferência. O adaptador REST inicial usa este caminho e armazena o estado JSON em um campo string para preservar a estrutura original.
 - `users/{uid}/backups/{backupId}`: metadados e referência ao arquivo de backup.
 - `users/{uid}/incidents/{incidentId}`: incidentes e revisão.
 - `accountTransfers/{transferId}`: fluxo de transferência, com acesso controlado por servidor.
@@ -48,13 +48,15 @@ Os caminhos são uma proposta técnica, não recursos já criados. O desenho fin
 
 1. Definir hospedagem Node.js sem Worker e confirmar como o servidor validará Firebase ID tokens.
 2. Obter a configuração do app web Firebase para inicializar o SDK cliente. Nunca inserir service-account private key no repositório.
-3. Criar interfaces `AccountRepository`, `BackupRepository`, `IncidentRepository` e `TransferRepository`.
-4. Implementar adapters Firestore/Storage e testes unitários com emuladores ou ambiente de teste isolado.
-5. Só então adaptar as rotas para usar as interfaces, sem tocar na branch `main`.
+3. Interfaces `AccountRepository`, `BackupRepository`, `IncidentRepository` e `TransferRepository` já foram definidas.
+4. Primeiro adaptador isolado criado em `lib/persistence/firestore-rest.ts`, com leitura, criação condicional, controle de versão por `updateTime` e isolamento por UID; testes simulados em `tests/firestore-rest.test.mjs`.
+5. Próxima etapa: fornecer ao servidor um provedor OAuth seguro (sem segredo no repositório), validar com projeto/emulador Firebase e implementar backups, incidentes e transferências.
+6. Só depois adaptar as rotas para usar as interfaces, sem tocar na branch `main`.
 
 ## Bloqueios não resolvidos
 
 - Não há ferramenta Firebase administrativa disponível nesta sessão para criar ou verificar Firestore, Authentication, Storage ou regras.
 - A configuração web pública do app Firebase ainda não está disponível no código.
 - A hospedagem Node sem Worker ainda não foi escolhida.
+- O adaptador Firestore ainda não está ligado às rotas nem executado contra o projeto Firebase real.
 - Não há migração nem alteração de dados reais.
