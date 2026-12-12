@@ -87,11 +87,10 @@ export class FirestoreIncidentRepository implements IncidentRepository {
 
   async list(ownerId: string): Promise<IncidentRecord[]> {
     const parent = `${this.root}/users/${enc(requireOwnerId(ownerId))}`;
-    const response = await this.request(this.root + ":runQuery", {
+    const response = await this.request(parent + ":runQuery", {
       method: "POST",
       body: JSON.stringify({ structuredQuery: {
         from: [{ collectionId: "incidents" }],
-        parent: parent,
         orderBy: [{ field: { fieldPath: "lastSeen" }, direction: "DESCENDING" }],
         limit: 200,
       } }),
