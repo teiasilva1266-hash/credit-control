@@ -51,7 +51,7 @@ jobs:
           fi
           DB_ID="$(pnpm exec wrangler d1 list --json | jq -r --arg n "$TEST_DB_NAME" '.[] | select(.name == $n) | .uuid' | head -n1)"
           test -n "$DB_ID" && test "$DB_ID" != "null" || { echo "Could not resolve isolated test D1 database ID"; exit 1; }
-          jq --arg dbid "$DB_ID" --arg dbname "$TEST_DB_NAME" --arg aud "c313fd5be10d3b3d300875da05eba2db749dc065ad28f5757a7126d01819abf" --arg team "tiny-fog-2bd9.cloudflareaccess.com" '
+          jq --arg dbid "$DB_ID" --arg dbname "$TEST_DB_NAME" --arg aud "c313fd5be10d3b3d300875da05eba2db749dc065ad28f5757a7126d601819abf" --arg team "tiny-fog-2bd9.cloudflareaccess.com" '
             .name = "credit-control-test"
             | .account_id = "307e5bbabe66367e68c7663bce19c92c"
             | .d1_databases = ((.d1_databases // []) | map(select(.binding != "DB")) + [{"binding":"DB","database_name":$dbname,"database_id":$dbid}])
