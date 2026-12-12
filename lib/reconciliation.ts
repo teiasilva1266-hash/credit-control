@@ -11,6 +11,11 @@ export function reconcilePortfolio(data:any,date:string){
  const contracts=[...loans,...agreements].filter((x:any)=>!x.deleted);
  const contractIds=new Set(contracts.map((x:any)=>x.id));
  const issues:any[]=[];
+ const duplicateContractIds=duplicates(contracts,'id');
+ if(duplicateContractIds.length)issues.push({status:'confirmado',category:'Contratos duplicados',count:duplicateContractIds.length,description:'IDs de contrato repetidos entre empréstimos e acordos.'});
+ const installmentIds=contracts.flatMap((c:any)=>c.installments||[]);
+ const duplicateInstallmentIds=duplicates(installmentIds,'id');
+ if(duplicateInstallmentIds.length)issues.push({status:'confirmado',category:'Parcelas duplicadas',count:duplicateInstallmentIds.length,description:'IDs de parcela repetidos na carteira.'});
  const missingClients=contracts.filter((x:any)=>!clientIds.has(x.clientId));
  if(missingClients.length)issues.push({status:'confirmado',category:'Vínculo de cliente',count:missingClients.length,description:'Contratos sem cliente correspondente.'});
  const duplicatePaymentIds=duplicates(payments,'id');
