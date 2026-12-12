@@ -10,7 +10,7 @@ test("incident repository scopes list query to the authenticated owner collectio
   return Response.json([{document:{fields}}]);
  }});
  const rows=await repo.list("firebase_uid_1");
- assert.match(called,/documents\/users\/firebase_uid_1\/incidents:runQuery$/);
+ assert.match(called,/documents\/users\/firebase_uid_1:runQuery$/);
  assert.equal(rows[0].occurrences,2);
  assert.equal(rows[0].code,"network");
 });
