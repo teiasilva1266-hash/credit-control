@@ -21,3 +21,10 @@ Permitir correções administrativas legítimas na carteira Firebase sem desativ
 
 ## Limites da primeira entrega
 A primeira entrega não deve oferecer edição arbitrária do documento financeiro completo, exclusão de pagamentos ou alteração de recebimentos históricos sem uma operação específica e auditável. Correções de valores precisam preservar a distinção entre capital, juros, acréscimos, pagamentos e saldo.
+
+## Implementação incremental
+- O planejador `lib/admin-correction.ts` gera apenas uma prévia e nunca altera os dados.
+- A autorização em `lib/admin-authorization.ts` falha fechada e compara o UID autenticado com `CREDIT_CONTROL_ADMIN_UID`, configurado exclusivamente no servidor.
+- A rota `POST /api/firebase/admin/loan-correction` consulta a carteira Firebase autenticada e retorna uma prévia somente leitura. Ela exige origem válida, UID administrativo configurado e versão esperada.
+- A rota de prévia não cria nem altera documentos, não grava auditoria e não substitui uma futura validação no endpoint de confirmação.
+- Ainda não existe endpoint de confirmação/gravação, interface administrativa ou fluxo de reversão. A configuração do UID administrativo ainda precisa ser feita no ambiente Firebase de destino antes de qualquer teste integrado.
