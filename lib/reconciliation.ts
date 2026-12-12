@@ -36,7 +36,7 @@ export function reconcilePortfolio(data:any,date:string){
 
 const csvCell=(value:any)=>{
  let text=String(value??'');
- if(/^\\s*[=+@-]/.test(text))text="'"+text;
+ if(/^\s*[=+@-]/.test(text))text="'"+text;
  return '"'+text.replace(/"/g,'""')+'"';
 };
 export function reconciliationCsv(audit:any,clients:any[]){
@@ -46,5 +46,5 @@ export function reconciliationCsv(audit:any,clients:any[]){
   ...(audit.issues||[]).map((x:any)=>[x.status,x.category,x.count,'','','','',x.description]),
   ...(audit.overdue||[]).map((x:any)=>['pendente','Parcela vencida',1,names.get(x.clientId)||'Cliente não localizado',x.contractId,x.due,x.amount,x.agreement?'Acordo':'Empréstimo'])
  ];
- return '\\uFEFF'+rows.map(row=>row.map(csvCell).join(';')).join('\\r\\n');
+ return '\uFEFF'+rows.map(row=>row.map(csvCell).join(';')).join('\r\n');
 }
