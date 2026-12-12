@@ -94,7 +94,8 @@ test('CEO financial adjustment preserves paid installments and receipts and audi
  const pending={id:'pending-2',number:2,due:'2027-01-10',amount:30000,capital:20000,interest:10000,paid:0};
  const receipt={id:'receipt-1',loanId:'l',clientId:'c',installmentId:'paid-1',amount:30000,date:'2026-12-10',type:'Parcela',token:'receipt-token'};
  const data={clients:[{id:'c',name:'Cliente'}],loans:[{id:'l',clientId:'c',principal:40000,rate:10,period:'Mensal',system:'Simples',mode:'Parcelas',status:'Em andamento',installments:[structuredClone(paid),structuredClone(pending)]}],agreements:[],payments:[structuredClone(receipt)],audit:[]};
- const adjustment={type:'adjustLoan',token:'adjustment-token-0001',loanId:'l',adjustment:{principal:20000,rate:2,n:3,start:'2027-02-10',reason:'Revisão administrativa aprovada'}};\n apply(data,adjustment);
+ const adjustment={type:'adjustLoan',token:'adjustment-token-0001',loanId:'l',adjustment:{principal:20000,rate:2,n:3,start:'2027-02-10',reason:'Revisão administrativa aprovada'}};
+ apply(data,adjustment);
  assert.deepEqual(data.loans[0].installments[0],paid);
  assert.deepEqual(data.payments[0],receipt);
  assert.equal(data.loans[0].principal,20000);
@@ -105,7 +106,8 @@ test('CEO financial adjustment preserves paid installments and receipts and audi
  assert.equal(data.audit[0].type,'adjustLoan');
  assert.equal(data.audit[0].reason,'Revisão administrativa aprovada');
  assert.equal(data.audit[0].before.principal,40000);
- assert.equal(data.audit[0].after.principal,20000);\n const adjusted=structuredClone(data.loans[0]);apply(data,adjustment);assert.deepEqual(data.loans[0],adjusted);assert.equal(data.audit.length,1);
+ assert.equal(data.audit[0].after.principal,20000);
+ const adjusted=structuredClone(data.loans[0]);apply(data,adjustment);assert.deepEqual(data.loans[0],adjusted);assert.equal(data.audit.length,1);
 });
 
 test('CEO financial adjustment rejects partial payments, active agreements and invalid reasons atomically',()=>{
