@@ -1,5 +1,3 @@
-import {getChatGPTUser} from './chatgpt-auth';
-import {redirect} from 'next/navigation';
-import CreditApp from './ui';
+import FirebaseAppGate from './firebase-app-gate';
 export const dynamic='force-dynamic';
-export default async function Page(){const user=await getChatGPTUser();if(!user)redirect('/entrar');return <CreditApp name={user.displayName}/>;}
+export default function Page(){return <FirebaseAppGate/>;}
