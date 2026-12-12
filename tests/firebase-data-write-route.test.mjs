@@ -53,7 +53,7 @@ test("Firebase writes require a pre-write backup and update only the authenticat
       assert.equal(method, "PATCH");
       return Response.json({ name: target });
     }
-    if (target.includes("/documents/accounts/${uid}")) {
+    if (target.includes(`/documents/accounts/${uid}`)) {
       if (method === "GET") {
         const previous = calls.filter(c => c.target.includes("/backups/"));
         return Response.json(accountDoc(initial, 0));
