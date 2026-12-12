@@ -42,9 +42,9 @@ const csvCell=(value:any)=>{
 export function reconciliationCsv(audit:any,clients:any[]){
  const names=new Map((clients||[]).map((c:any)=>[c.id,c.name||'Cliente']));
  const rows=[
-  ['Status','Categoria','Quantidade','Cliente','Contrato','Vencimento','Valor (centavos)','Detalhe'],
+  ['Status','Categoria','Quantidade','Cliente','Contrato','Vencimento','Valor (R$)','Detalhe'],
   ...(audit.issues||[]).map((x:any)=>[x.status,x.category,x.count,'','','','',x.description]),
-  ...(audit.overdue||[]).map((x:any)=>['pendente','Parcela vencida',1,names.get(x.clientId)||'Cliente não localizado',x.contractId,x.due,x.amount,x.agreement?'Acordo':'Empréstimo'])
+  ...(audit.overdue||[]).map((x:any)=>['pendente','Parcela vencida',1,names.get(x.clientId)||'Cliente não localizado',x.contractId,x.due,((x.amount||0)/100).toFixed(2).replace('.',','),x.agreement?'Acordo':'Empréstimo'])
  ];
  return '\uFEFF'+rows.map(row=>row.map(csvCell).join(';')).join('\r\n');
 }
