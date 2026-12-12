@@ -10,14 +10,14 @@ export default function AdminPanel({ loans, clients, version, onSaved }: Props) 
   const [notes, setNotes] = useState("");
   const [referredBy, setReferredBy] = useState("");
   const [reason, setReason] = useState("");
-  const [preview, setPreview] = useState<any>(null);
+  const [preview, setPreview] = useState<any>(null);\n  const [financialPreview, setFinancialPreview] = useState<any>(null);\n  const [principal, setPrincipal] = useState("");\n  const [rate, setRate] = useState("");\n  const [installmentCount, setInstallmentCount] = useState("");\n  const [start, setStart] = useState("");\n  const [period, setPeriod] = useState("Mensal");\n  const [system, setSystem] = useState("Simples");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const selected = useMemo(() => loans.find((loan) => loan.id === loanId), [loans, loanId]);
   const clientName = (id: string) => clients.find((client) => client.id === id)?.name || "Cliente não identificado";
 
-  function reset() { setPreview(null); setMessage(""); setError(""); }
+  function reset() { setPreview(null); setFinancialPreview(null); setMessage(""); setError(""); }
 
   async function prepare(event: React.FormEvent) {
     event.preventDefault(); setBusy(true); setError(""); setMessage(""); setPreview(null);
@@ -33,6 +33,31 @@ export default function AdminPanel({ loans, clients, version, onSaved }: Props) 
       if (!response.ok) throw new Error(result.error || "Não foi possível preparar a prévia.");
       setPreview({ ...result, correction });
     } catch (e: any) { setError(e.message || "Falha ao preparar a prévia."); }
+    finally { setBusy(false); }
+  }
+
+  async function prepareFinancialPreview(event: React.FormEvent) {
+    event.preventDefault(); if (!selected) return;
+    setBusy(true); setError(""); setFinancialPreview(null);
+    try {
+      const correction: any = { id: loanId };
+      const nextPrincipal = Math.round(Number(principal) * 100);
+      const nextRate = Number(rate);
+      const nextCount = Number(installmentCount);
+      if (nextPrincipal !== selected.principal) correction.principal = nextPrincipal;
+      if (nextRate !== Number(selected.rate ?? 0)) correction.rate = nextRate;
+      if (nextCount !== Number(selected.n ?? selected.installments?.length ?? 1)) correction.n = nextCount;
+      if (start && start !== (selected.installments?.[0]?.due || "")) correction.start = start;
+      if (period !== (selected.period || "Mensal")) correction.period = period;
+      if (system !== (selected.system || "Simples")) correction.system = system;
+      const response = await firebaseFetch("/api/firebase/admin/loan-reconciliation", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ version, correction, reason }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Não foi possível preparar a conciliação.");
+      setFinancialPreview(result);
+    } catch (e: any) { setError(e.message || "Falha na prévia financeira."); }
     finally { setBusy(false); }
   }
 
@@ -58,12 +83,12 @@ export default function AdminPanel({ loans, clients, version, onSaved }: Props) 
   return <section className="panel" style={{ maxWidth: 900 }}>
     <h2>Administração assistida</h2>
     <div className="panel-body">
-      <p>Correções descritivas com prévia, motivo obrigatório, backup anterior e registro de auditoria. Valores financeiros e parcelas não podem ser alterados por esta tela.</p>
+      <p>Correções descritivas podem ser confirmadas com backup e auditoria. Correções financeiras nesta tela são somente prévias: não existe gravação financeira liberada.</p>
       {error && <div className="error" role="alert">{error}</div>}
       {message && <div className="success" role="status">{message}</div>}
       <form onSubmit={prepare}>
         <label style={{ display: "block", marginBottom: 14 }}>Empréstimo
-          <select required value={loanId} onChange={(e) => { setLoanId(e.target.value); reset(); const loan = loans.find((item) => item.id === e.target.value); setNotes(loan?.notes || ""); setReferredBy(loan?.referredBy || ""); }}>
+          <select required value={loanId} onChange={(e) => { setLoanId(e.target.value); reset(); const loan = loans.find((item) => item.id === e.target.value); setNotes(loan?.notes || ""); setReferredBy(loan?.referredBy || ""); setPrincipal(loan ? String(loan.principal / 100) : ""); setRate(loan ? String(loan.rate ?? 0) : ""); setInstallmentCount(loan ? String(loan.n ?? loan.installments?.length ?? 1) : ""); setStart(loan?.installments?.[0]?.due || ""); setPeriod(loan?.period || "Mensal"); setSystem(loan?.system || "Simples"); }}>
             <option value="">Selecione um empréstimo</option>
             {loans.map((loan) => <option key={loan.id} value={loan.id}>{clientName(loan.clientId)} — {money(loan.principal)} — {loan.id}</option>)}
           </select>
@@ -76,6 +101,30 @@ export default function AdminPanel({ loans, clients, version, onSaved }: Props) 
           <button className="primary" disabled={busy || !reason.trim() || (notes === (selected.notes || "") && referredBy === (selected.referredBy || ""))}>{busy ? "Preparando…" : "Preparar prévia"}</button>
         </>}
       </form>
+      {selected && <section className="panel" style={{ marginTop: 24, border: "1px solid var(--line)" }}>
+        <h2>Prévia de conciliação financeira</h2>
+        <div className="panel-body">
+          <p>Simule uma correção contratual. O sistema preserva parcelas já recebidas e só propõe recalcular parcelas futuras. Nenhum dado é gravado.</p>
+          <form onSubmit={prepareFinancialPreview}>
+            <div className="form-grid">
+              <label>Capital corrigido (R$)<input type="number" min="0.01" step="0.01" value={principal} onChange={(e) => setPrincipal(e.target.value)}/></label>
+              <label>Taxa de juros (%)<input type="number" min="0" max="100" step="0.01" value={rate} onChange={(e) => setRate(e.target.value)}/></label>
+              <label>Quantidade total de parcelas<input type="number" min="1" max="360" value={installmentCount} onChange={(e) => setInstallmentCount(e.target.value)}/></label>
+              <label>Primeiro vencimento<input type="date" value={start} onChange={(e) => setStart(e.target.value)}/></label>
+              <label>Periodicidade<select value={period} onChange={(e) => setPeriod(e.target.value)}><option>Mensal</option><option>Semanal</option><option>Quinzenal</option></select></label>
+              <label>Sistema de amortização<select value={system} onChange={(e) => setSystem(e.target.value)}><option>Simples</option><option>Price</option><option>SAC</option></select></label>
+            </div>
+            <button className="primary" disabled={busy || !reason.trim()}>{busy ? "Calculando…" : "Calcular prévia financeira"}</button>
+          </form>
+          {financialPreview && <div className="preview" style={{ marginTop: 16 }}>
+            <b>Proposta — não gravada</b>
+            <p>Parcelas preservadas: {financialPreview.preview.history.preservedInstallments} · Parcelas futuras recalculadas: {financialPreview.preview.history.regeneratedInstallments} · Pagamentos preservados: {financialPreview.preview.history.relatedPayments}</p>
+            <p>Capital anterior: {money(financialPreview.preview.before.principal)} · Capital proposto: {money(financialPreview.preview.after.principal)}</p>
+            <div className="table-wrap"><table><thead><tr><th>Parcela</th><th>Vencimento</th><th>Valor proposto</th><th>Recebido preservado</th></tr></thead><tbody>{financialPreview.preview.after.installments.map((item: any) => <tr key={item.id}><td>{item.number}</td><td>{item.due}</td><td>{money(item.amount)}</td><td>{money(item.paid)}</td></tr>)}</tbody></table></div>
+            <p><b>Gravação bloqueada:</b> esta prévia ainda não pode ser confirmada. Exige revisão contábil e testes adicionais.</p>
+          </div>}
+        </div>
+      </section>}
       {preview && <div className="preview" style={{ marginTop: 18 }}>
         <b>Confira antes de confirmar</b>
         <p>Versão dos dados: {preview.version}. Esta prévia não alterou a carteira.</p>
