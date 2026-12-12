@@ -6,7 +6,7 @@ import { apply } from "../../../../lib/credit";
 import { actionWasSaved } from "../../../../lib/api-client";
 import { enrichActivity } from "../../../../lib/activity";
 
-const EMPTY_ACCOUNT = { clients: [], loans: [], payments: [], agreements: [], audit: [] };
+const EMPTY_ACCOUNT = { clients: [], loans: [], payments: [] };
 const json = (value: unknown, status = 200) => Response.json(value, {
   status, headers: { "Cache-Control": "no-store", Vary: "Authorization" },
 });
