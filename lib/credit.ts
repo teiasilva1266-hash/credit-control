@@ -78,6 +78,6 @@ export function apply(data:any,a:any){data.agreements??=[];data.audit??=[];const
  }
  data.audit.push({id:id(),type:a.type,clientId:c.id,date:new Date().toISOString()});
  return data;
- }else if(a.type==='archive'){const list=a.entity==='client'?data.clients:a.entity==='agreement'?data.agreements:data.loans;const item=list.find((x:any)=>x.id===a.id);if(!item)throw Error('Registro não encontrado.');if(a.entity==='client'&&[...data.loans,...data.agreements].some((l:any)=>l.clientId===a.id&&!l.deleted&&loanBalance(l)>0))throw Error('Cliente possui dívidas em aberto. Bloqueie o cadastro se necessário.');if(a.entity==='agreement'&&data.payments.some((p:any)=>p.agreement&&p.loanId===a.id))throw Error('Acordo com pagamentos não pode ser arquivado.');item.deleted=true;if(a.entity==='agreement'){const l=data.loans.find((x:any)=>x.id===item.loanId);if(l)l.status=l.previousStatus||'Em andamento';}
+ }else if(a.type==='archive'){const list=a.entity==='client'?data.clients:a.entity==='agreement'?data.agreements:data.loans;const item=list.find((x:any)=>x.id===a.id);if(!item)throw Error('Registro não encontrado.');item.deleted=true;if(a.entity==='agreement'){const l=data.loans.find((x:any)=>x.id===item.loanId);if(l)l.status=l.previousStatus||'Em andamento';}
  }else throw Error('Operação inválida.');data.audit.push({id:id(),type:a.type,date:new Date().toISOString()});return data;
 }
