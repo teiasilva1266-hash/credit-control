@@ -27,8 +27,8 @@ jobs:
           node-version: 22.13.1
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Run Firebase authentication and persistence validation tests
-        run: node --test tests/firebase-auth.test.mjs tests/persistence-validation.test.mjs
+      - name: Run Firebase authentication, persistence and Firestore adapter tests
+        run: node --test tests/firebase-auth.test.mjs tests/persistence-validation.test.mjs tests/firestore-rest.test.mjs
       - name: Run complete regression test suite
         run: pnpm test
       - name: Check TypeScript types
