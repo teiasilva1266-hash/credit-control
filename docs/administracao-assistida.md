@@ -53,3 +53,10 @@ A primeira entrega não deve oferecer edição arbitrária do documento financei
 - `writesData:false`: não cria backup, não salva e não altera dados.
 - Foram criados testes unitários para preservação de histórico e bloqueios conservadores. Ainda precisam ser executados.
 - Não existe endpoint de confirmação financeira nesta etapa. A gravação continua bloqueada até revisão contábil do algoritmo e testes de integração.
+
+## Interface de prévia financeira
+- A seção Administração agora permite informar capital, taxa, número de parcelas, primeiro vencimento, periodicidade e sistema de amortização.
+- O botão "Calcular prévia financeira" chama a rota somente leitura de conciliação.
+- A tela mostra parcelas propostas, vencimentos, valores, recebimentos preservados e contagem de parcelas mantidas/regeneradas.
+- Não há botão de confirmação financeira; a gravação segue bloqueada até validação contábil e testes.
+- Ajuste do primeiro vencimento é aplicado à proposta quando ainda não há recebimentos; após recebimentos, a alteração da data inicial é bloqueada.
