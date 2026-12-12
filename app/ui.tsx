@@ -1,6 +1,6 @@
 'use client';
 import {useState,useEffect,useRef} from 'react';
-import {History,LayoutDashboard,Users,HandCoins,CreditCard,Handshake,ChartNoAxesColumn,LogOut,Plus,FileText,TriangleAlert,Wallet,TrendingUp,ArrowUpRight,ChevronRight,Search,Pencil,Archive,Sparkles,ShieldCheck,Trash2,Moon,Sun,Download,X,Phone,MapPin,MessageCircle,CheckCircle} from 'lucide-react';
+import {History,LayoutDashboard,Users,HandCoins,CreditCard,Handshake,ChartNoAxesColumn,LogOut,Plus,FileText,TriangleAlert,Wallet,TrendingUp,ArrowUpRight,ChevronRight,Search,Pencil,Archive,Sparkles,ShieldCheck,Trash2,Moon,Sun,Download,X,Phone,MapPin,MessageCircle,CheckCircle,Settings} from 'lucide-react';
 import {today,schedule,loanBalance,nextDate} from '../lib/credit';
 import {creditForecast} from '../lib/forecast';
 import {uniquePayments} from '../lib/payments';
@@ -12,6 +12,7 @@ import {receivedInterest} from '../lib/received-interest';
 import Reports from './reports';
 import RecoveryAgent from './error-monitor';
 import Assistant from './assistant';
+import AdminPanel from './admin-panel';
 import Backups from './backups';
 import ReceiptsChart from './receipts-chart';
 import InstallApp from './install-app';
@@ -28,10 +29,10 @@ import {firebaseFetch,clearFirebaseSession} from '../lib/firebase-session';
 import {reversalProblem} from '../lib/payment-reversal';
 import {QuickClientSearch,ClientOverview,Receipt,ActivityHistory,BackupStatus} from './customer-tools';
 const brl=(v:number)=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(v/100),dt=(s:string)=>s?.split('-').reverse().join('/')||'—';
-const icons=[LayoutDashboard,Users,HandCoins,CreditCard,Handshake,ChartNoAxesColumn,Sparkles,ShieldCheck,History,TriangleAlert];
+const icons=[LayoutDashboard,Users,HandCoins,CreditCard,Handshake,ChartNoAxesColumn,Sparkles,ShieldCheck,History,TriangleAlert,Settings];
 const alphabetical=new Intl.Collator('pt-BR',{sensitivity:'base',numeric:true});
 const compareNames=(a:string,b:string)=>alphabetical.compare((a||'').trim(),(b||'').trim());
-const menus=['Painel','Clientes','Empréstimos','Pagamentos','Acordos','Relatórios','Assistente','Backups','Histórico','Agente de recuperação'];
+const menus=['Painel','Clientes','Empréstimos','Pagamentos','Acordos','Relatórios','Assistente','Backups','Histórico','Agente de recuperação','Administração'];
 export default function App({name}:{name:string}){
  const [data,setData]=useState<any>({clients:[],loans:[],payments:[],agreements:[]}),[version,setVersion]=useState(0),[view,setView]=useState('Painel'),[modal,setModal]=useState<any>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[ready,setReady]=useState(false),[q,setQ]=useState(''),[dark,setDark]=useState(false),[period,setPeriod]=useState('Todos'),[detail,setDetail]=useState(''),[notice,setNotice]=useState(''),[backupWarning,setBackupWarning]=useState(''),[backupStatus,setBackupStatus]=useState<any>(null),[settlementFilter,setSettlementFilter]=useState('Todos');
  const saving=useRef(false);
@@ -71,6 +72,7 @@ export default function App({name}:{name:string}){
  {view==='Acordos'&&<><div className="search"><Search size={18}/><input aria-label="Buscar acordos" placeholder="Buscar acordo por nome ou CPF/CNPJ..." value={q} onChange={e=>setQ(e.target.value)}/></div><p className="muted">Acordos em ordem alfabética pelo nome do cliente (A–Z).</p><div className="loan-grid">{sortAgreements(agreements.filter((l:any)=>match((client(l.clientId)?.name||'')+' '+(client(l.clientId)?.document||''))),(l:any)=>client(l.clientId)?.name||'').map((l:any)=>card(l,true))}</div>{!agreements.length&&<div className="empty">Nenhum acordo cadastrado. Crie um acordo a partir de uma dívida em aberto.</div>}</>}
  {view==='Quitado'&&<><div className="search"><Search size={18}/><input aria-label="Buscar quitado" placeholder="Buscar por cliente, empréstimo ou acordo..." value={q} onChange={e=>setQ(e.target.value)}/></div><div className="toolbar"><p className="muted">Acompanhamento conjunto de empréstimos e acordos. Só aparece como Quitado quando há confirmação no histórico; saldo zerado sem prova fica em Conferir.</p><select aria-label="Filtrar situação" value={settlementFilter} onChange={e=>setSettlementFilter(e.target.value)}><option>Todos</option><option>Quitado</option><option>Em aberto</option><option>Conferir</option></select></div><div className="stats payment-summary">{['Quitado','Em aberto','Conferir'].map((status:string)=><div className="stat" key={status}><small>{status}</small><strong>{settlementRows.filter((r:any)=>r.info.status===status).length}</strong></div>)}</div><div className="loan-grid">{settlementRows.filter((r:any)=> (settlementFilter==='Todos'||r.info.status===settlementFilter)&&match((r.c?.name||'')+' '+(r.isAgreement?'Acordo':'Empréstimo')+' '+(r.l.kind||''))).sort((a:any,b:any)=>compareNames(a.c?.name||'',b.c?.name||'')).map((r:any)=><article className="loan-card" key={(r.isAgreement?'agreement-':'loan-')+r.l.id}><div className="card-top"><div><strong>{r.c?.name||'Cliente não identificado'}</strong><small>{r.isAgreement?'Acordo':'Empréstimo'} · {r.l.kind||'Crédito'} · cadastrado em {dt(r.l.created)}</small></div><span className={'badge '+(r.info.status==='Quitado'?'paid':r.info.status==='Conferir'?'late':'ongoing')}>{r.info.status}</span></div><div className="loan-numbers"><div><small>Valor original</small><b>{brl(r.isAgreement?r.l.original??r.l.principal:r.l.principal)}</b></div><div><small>Saldo restante</small><b>{brl(r.info.remaining)}</b></div><div><small>Parcelas pagas</small><b>{r.l.installments.filter((p:any)=>p.paid>=p.amount).length}/{r.l.installments.length}</b></div></div><p className="muted">{r.info.note}</p><div className="card-actions"><button onClick={()=>setModal({type:'history',l:r.l})}>Ver parcelas</button><button onClick={()=>sendSettlementWhatsApp(r)}><MessageCircle size={15}/>WhatsApp</button>{r.isAgreement?<button onClick={()=>setModal({type:'editAgreement',agreement:r.l})}><Pencil size={15}/>Editar</button>:<button onClick={()=>editContract(r.l)}><Pencil size={15}/>Editar</button>}</div></article>)}</div>{!settlementRows.length&&<div className="empty">Nenhum empréstimo ou acordo cadastrado.</div>}{settlementRows.length>0&&!settlementRows.some((r:any)=>(settlementFilter==='Todos'||r.info.status===settlementFilter)&&match((r.c?.name||'')+' '+(r.isAgreement?'Acordo':'Empréstimo')+' '+(r.l.kind||'')))&&<div className="empty">Nenhum registro encontrado neste filtro.</div>}</>} {view==='Relatórios'&&<Reports data={data} name={name}/>}
  {view==='Assistente'&&<Assistant data={data} onNavigate={go}/>}
+ {view==='Administração'&&<AdminPanel loans={loans} clients={clients} version={version} onSaved={load}/>}
  {view==='Backups'&&<><Backups onRestored={load} onStatus={(status,warning)=>{setBackupStatus(status);setBackupWarning(warning)}}/>{ready&&<FinancialImport data={data} name={name} busy={busy} onSave={save}/>}</>}
  {view==='Histórico'&&<ActivityHistory data={data}/>}
  {view==='Agente de recuperação'&&<RecoveryAgent/>}
