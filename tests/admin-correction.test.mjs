@@ -25,7 +25,7 @@ test("creates a non-mutating preview and flags financial history for review", ()
 test("requires a meaningful reason and rejects unsupported fields", () => {
   const data = sample();
   assert.throws(() => planLoanCorrection(data, { id: "loan-1", principal: 120000 }, "erro"));
-  assert.throws(() => planLoanCorrection(data, { id: "loan-1", payments: [] } as any, "Correção devidamente justificada"));
+  assert.throws(() => planLoanCorrection(data, { id: "loan-1", payments: [] }, "Correção devidamente justificada"));
 });
 
 test("validates financial values and requires a real active loan", () => {
