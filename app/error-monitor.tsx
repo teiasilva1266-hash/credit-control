@@ -18,11 +18,11 @@ export function ErrorCapture(){
   const original=window.fetch;sender=original.bind(window);
   const wrapped:typeof fetch=async(input,init)=>{
    let area:Incident['area']|null=null;
-   try{const u=new URL(typeof input==='string'?input:input instanceof URL?input.href:input.url,location.href);if(u.origin===location.origin)area=u.pathname==='/api/data'?'dados':u.pathname==='/api/backups'?'backups':null;}catch{}
+   try{const u=new URL(typeof input==='string'?input:input instanceof URL?input.href:input.url,location.href);if(u.origin===location.origin)area=u.pathname==='/api/firebase/data'?'dados':u.pathname==='/api/firebase/backups'?'backups':null;}catch{}
    try{
     const response=area?await recoverRequest(original.bind(window),input,init,area,e=>{void reportIncident(e)}):await original.call(window,input,init);
     if(area){
-     if(response.ok&&response.headers.get('content-type')?.includes('application/json')&&!new URL(response.url||'/api/data',location.href).searchParams.has('download')){
+     if(response.ok&&response.headers.get('content-type')?.includes('application/json')&&!new URL(response.url||'/api/firebase/data',location.href).searchParams.has('download')){
       void response.clone().json().then((body:any)=>{if(body.backupWarning||body.warning)void reportIncident({code:'backup',area:'backups',status:0});}).catch(()=>{});
      }
     }return response;
