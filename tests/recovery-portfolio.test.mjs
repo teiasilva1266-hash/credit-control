@@ -51,5 +51,5 @@ test('editing archived client cannot silently reactivate the record',()=>{
  const data=fixture();apply(data,{type:'archiveRecoveryClient',clientId:'late',confirmation:'ARQUIVAR'});
  const c=data.clients.find(x=>x.id==='late');
  apply(data,{type:'client',client:{...c,status:'Ativo',name:'Nome corrigido',document:'12345678901'}});
- assert.equal(c.status,'Bloqueado');assert.ok(c.recoveryArchivedAt);
+ const updated=data.clients.find(x=>x.id==='late');assert.equal(updated.status,'Bloqueado');assert.ok(updated.recoveryArchivedAt);
 });
