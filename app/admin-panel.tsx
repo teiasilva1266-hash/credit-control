@@ -36,7 +36,7 @@ export default function AdminPanel({ loans, clients, version, onSaved }: Props) 
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ version, correction, reason }),
       });
-      const result = await response.json();
+      const result: any = await response.json();
       if (!response.ok) throw new Error(result.error || "Não foi possível preparar a prévia.");
       setPreview({ ...result, correction });
     } catch (e: any) { setError(e.message || "Falha ao preparar a prévia."); }
@@ -61,7 +61,7 @@ export default function AdminPanel({ loans, clients, version, onSaved }: Props) 
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ version, correction, reason }),
       });
-      const result = await response.json();
+      const result: any = await response.json();
       if (!response.ok) throw new Error(result.error || "Não foi possível preparar a conciliação.");
       setFinancialPreview(result);
     } catch (e: any) { setError(e.message || "Falha na prévia financeira."); }
@@ -79,7 +79,7 @@ export default function AdminPanel({ loans, clients, version, onSaved }: Props) 
           reason, requestId: crypto.randomUUID().replace(/-/g, "_"),
         }),
       });
-      const result = await response.json();
+      const result: any = await response.json();
       if (!response.ok) throw new Error(result.error || "Não foi possível confirmar a correção.");
       setPreview(null); setMessage("Correção salva. Backup confirmado e evento registrado na auditoria.");
       await onSaved();
