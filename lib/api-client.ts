@@ -16,12 +16,18 @@ export function actionWasSaved(data:any,action:any){
  return action.type==='loan'?data.loans.some((l:any)=>l.creationToken===action.token):action.type==='payment'?data.payments.some((p:any)=>p.token===action.token):false;
 }
 // Reconcile a failed write by reading. Never repeat POST automatically.
+function firebaseHeaders(extra:Record<string,string>={}){
+ if(typeof window==='undefined')throw new ApiError('Sessão Firebase indisponível.',401);
+ let session:any=null;try{session=JSON.parse(sessionStorage.getItem('cc-firebase-session-v1')||'null')}catch{}
+ if(!session?.idToken||!Number.isFinite(session.expiresAt)||session.expiresAt<=Date.now()+30000)throw new ApiError('Sua sessão expirou. Entre novamente.',401);
+ return {...extra,Authorization:'Bearer '+session.idToken};
+}
 export async function saveAccount(fetcher:typeof fetch,action:any,version:number){
- try{return accountResult(await readApiJson(await fetcher('/api/data',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({...action,version})})));}
+ try{return accountResult(await readApiJson(await fetcher('/api/firebase/data',{method:'POST',credentials:'same-origin',headers:firebaseHeaders({'Content-Type':'application/json',Accept:'application/json'}),body:JSON.stringify({...action,version})})));}
  catch(error:any){
   const failure=error instanceof ApiError?error:new ApiError('A conexão foi interrompida. Não foi possível confirmar se o registro foi salvo.');
   if([400,401,403].includes(failure.status))throw failure;
-  try{const latest=accountResult(await readApiJson(await fetcher('/api/data',{cache:'no-store',credentials:'same-origin',headers:{Accept:'application/json'}})));if(actionWasSaved(latest.data,action))return {...latest,recoveredWrite:true};failure.latest=latest;}catch{}
+  try{const latest=accountResult(await readApiJson(await fetcher('/api/firebase/data',{cache:'no-store',credentials:'same-origin',headers:firebaseHeaders({Accept:'application/json'})})));if(actionWasSaved(latest.data,action))return {...latest,recoveredWrite:true};failure.latest=latest;}catch{}
   throw failure;
  }
 }
