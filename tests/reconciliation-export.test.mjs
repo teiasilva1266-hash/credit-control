@@ -7,5 +7,5 @@ test('CSV export includes statuses and neutralizes spreadsheet formulas',()=>{
  assert.ok(csv.startsWith('\uFEFFStatus;'));
  assert.ok(csv.includes(`'=HYPERLINK(""x"")`));
  assert.ok(csv.includes("'@Nome"));
- assert.ok(csv.includes('1200'));
+ assert.ok(csv.includes('12,00'));
 });
