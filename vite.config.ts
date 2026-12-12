@@ -8,7 +8,7 @@ import { connectorPreview } from "./build/connector-preview-plugin.mjs";
 const CREDIT_CONTROL_D1_DATABASE_ID =
   "bc9eb927-0c84-4592-b604-8256274872f9";
 
-const { d1 } = hostingConfig;
+const d1 = (hostingConfig as typeof hostingConfig & { d1?: string }).d1;
 
 // macOS Seatbelt blocks FSEvents, so Codex previews need polling for HMR.
 const isCodexSeatbeltSandbox = process.env.CODEX_SANDBOX === "seatbelt";
