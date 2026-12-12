@@ -93,9 +93,10 @@ async function getCloudflareAccessUser(token: string): Promise<ChatGPTUser | nul
       typeof claims.exp !== "number" ||
       !Number.isFinite(claims.exp) ||
       claims.exp <= now ||
-      typeof claims.nbf !== "number" ||
-      !Number.isFinite(claims.nbf) ||
-      claims.nbf > now ||
+      (claims.nbf !== undefined &&
+        (typeof claims.nbf !== "number" ||
+          !Number.isFinite(claims.nbf) ||
+          claims.nbf > now)) ||
       typeof claims.sub !== "string" ||
       !claims.sub.trim() ||
       typeof claims.email !== "string" ||
