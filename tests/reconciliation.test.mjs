@@ -15,3 +15,10 @@ test('audit does not flag healthy data or mutate source records',()=>{
  const before=JSON.stringify(data),r=reconcilePortfolio(data,'2026-02-01');
  assert.deepEqual(r.issues,[]);assert.equal(r.overdue.length,0);assert.equal(JSON.stringify(data),before);
 });
+
+test('audit detects duplicate contract and installment identifiers',()=>{
+ const data={clients:[{id:'c'}],loans:[{id:'same',clientId:'c',installments:[{id:'part',amount:100,paid:0,due:'2026-01-01'}]}],agreements:[{id:'same',clientId:'c',installments:[{id:'part',amount:100,paid:0,due:'2026-01-01'}]}],payments:[]};
+ const r=reconcilePortfolio(data,'2026-02-01');
+ assert.ok(r.issues.some(x=>x.category==='Contratos duplicados'));
+ assert.ok(r.issues.some(x=>x.category==='Parcelas duplicadas'));
+});
