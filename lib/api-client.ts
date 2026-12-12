@@ -13,7 +13,7 @@ export function accountResult(value:any){
 }
 export function actionWasSaved(data:any,action:any){
  if(typeof action.token!=='string'||!action.token)return false;
- return action.type==='loan'?data.loans.some((l:any)=>l.creationToken===action.token):action.type==='payment'?data.payments.some((p:any)=>p.token===action.token):false;
+ return action.type==='loan'?data.loans.some((l:any)=>l.creationToken===action.token):action.type==='payment'?data.payments.some((p:any)=>p.token===action.token):action.type==='adjustLoan'?(data.audit||[]).some((e:any)=>e.token===action.token):false;
 }
 // Reconcile a failed write by reading. Never repeat POST automatically.
 function firebaseHeaders(extra:Record<string,string>={}){
