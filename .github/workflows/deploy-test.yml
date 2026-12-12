@@ -2,6 +2,9 @@ name: Credit Control test deploy
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - test/credit-control-build-and-edition-20261212
 
 permissions:
   contents: read
