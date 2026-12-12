@@ -211,7 +211,11 @@ export async function chatGPTSignOutPath(returnTo = "/"): Promise<string> {
   if (!host || !/^[a-z0-9.-]+(?::\d{1,5})?$/i.test(host)) return "/entrar";
   const origin = "https://" + host;
   const absoluteReturnTo = new URL(safeReturnTo, origin).toString();
-  return "/cdn-cgi/access/logout?returnTo=" + encodeURIComponent(absoluteReturnTo);
+  const teamDomain = normalizeTeamDomain((env as unknown as AuthRuntimeEnv).CF_ACCESS_TEAM_DOMAIN);
+  if (!teamDomain) return "/entrar";
+  // Use the team-domain endpoint to clear the global SSO session,
+  // otherwise Access can silently issue a new app token for the same user.
+  return teamDomain + "/cdn-cgi/access/logout?returnTo=" + encodeURIComponent(absoluteReturnTo);
 }
 
 function safeRelativeReturnPath(value: string): string {
