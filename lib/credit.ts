@@ -45,7 +45,7 @@ export function apply(data:any,a:any){data.agreements??=[];data.audit??=[];const
  const updates=l.dueDates||{};if(!updates||typeof updates!=='object'||Array.isArray(updates))throw Error('Vencimentos inválidos.');
  const allowed=new Set(['id','clientId','principal','rate','n','start','initial','period','system','mode','notes','referredBy','dueDates','paidCount','creationToken']);
  if(Object.keys(l).some(k=>!allowed.has(k)))throw Error('Dados de edição inválidos.');
- const hasFinancialChanged=(l.principal!==undefined&&Number(l.principal)!==Number(existing.principal))||(l.rate!==undefined&&Number(l.rate)!==Number(existing.rate))||(l.n!==undefined&&Number(l.n)!==existing.installments.length)||(l.start!==undefined&&l.start!==existing.installments[0]?.due)||(l.system!==undefined&&l.system!==(existing.system||'Simples'))||(l.mode!==undefined&&l.mode!==(existing.mode||'Parcelas'));
+ const hasFinancialChanged=(l.principal!==undefined&&Number(l.principal)!==Number(existing.principal))||(l.rate!==undefined&&Number(l.rate)!==Number(existing.rate))||(l.n!==undefined&&Number(l.n)!==existing.installments.length)||(l.start!==undefined&&l.start!==existing.installments.find((p:any)=>!protectedIds.has(p.id))?.due)||(l.system!==undefined&&l.system!==(existing.system||'Simples'))||(l.mode!==undefined&&l.mode!==(existing.mode||'Parcelas'));
  if(linkedAgreement&&hasFinancialChanged)throw Error('Este empréstimo possui acordo ativo. Edite o acordo vinculado para alterar as parcelas futuras; o histórico original será preservado.');
  const oldPending=existing.installments.filter((p:any)=>!protectedIds.has(p.id));
  if(hasFinancialChanged){
