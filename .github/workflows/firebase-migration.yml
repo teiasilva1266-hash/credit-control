@@ -28,7 +28,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Run Firebase authentication, persistence and Firestore adapter tests
-        run: node --test tests/firebase-auth.test.mjs tests/firebase-service-account.test.mjs tests/persistence-validation.test.mjs tests/firestore-rest.test.mjs tests/firebase-data-route.test.mjs
+        run: node --test tests/firebase-auth.test.mjs tests/firebase-service-account.test.mjs tests/persistence-validation.test.mjs tests/firestore-rest.test.mjs tests/firebase-data-route.test.mjs tests/firestore-incidents.test.mjs
       - name: Run complete regression test suite
         run: pnpm test
       - name: Check TypeScript types
