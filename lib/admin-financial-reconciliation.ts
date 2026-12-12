@@ -127,7 +127,7 @@ export function planFinancialReconciliation(data: any, input: {
   const future = normalized.slice(lastPaid + 1);
   if (target.n < paid.length) throw new Error("A nova quantidade não pode ser menor que as parcelas com recebimento.");
   const futureCount = target.n - paid.length;
-  const outstandingBeforeCorrection = normalized.reduce((sum: number, item: any) => {
+  const outstandingBeforeCorrection = mode === "Só Juros" ? Number(loan.principal) : normalized.reduce((sum: number, item: any) => {
     const paidCapital = item.paid === item.amount ? item.capital : 0;
     return sum + item.capital - paidCapital;
   }, 0);
