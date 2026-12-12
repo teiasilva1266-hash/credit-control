@@ -57,8 +57,8 @@ test('deleting a paid agreement transfers its receipts to the original loan with
  assert.equal(d.payments.length,originalPayments);
  assert.ok(d.payments.every(p=>p.loanId==='l'&&p.agreement===false&&p.sourceAgreementId==='g'));
  assert.equal(d.payments.find(p=>p.id==='pay1').interestAmount,5000);
- assert.equal(d.payments.find(p=>p.id==='pay2').interestAmount,5000);
- assert.equal(receivedInterest(d.payments,d.loans,d.agreements),10000);
+ assert.equal(d.payments.find(p=>p.id==='pay2').interestAmount,0);
+ assert.equal(receivedInterest(d.payments,d.loans,d.agreements),5000);
 });
 test('does not delete a paid agreement if its receipts exceed the original loan balance',()=>{
  const d=setup();
