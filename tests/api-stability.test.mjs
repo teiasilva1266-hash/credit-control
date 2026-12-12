@@ -2,6 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';import {mod
 const {readApiJson,saveAccount}=await import(await moduleUrl(new URL('../lib/api-client.ts',import.meta.url)));
 const {apply}=await import(await moduleUrl(new URL('../lib/credit.ts',import.meta.url)));
 const {enrichActivity}=await import(await moduleUrl(new URL('../lib/activity.ts',import.meta.url)));
+globalThis.window={};globalThis.sessionStorage={getItem:()=>JSON.stringify({idToken:'test-firebase-token',expiresAt:Date.now()+3600000})};
 const token='unique-loan-operation-1234';const action={type:'loan',token,loan:{clientId:'c',principal:10000,rate:10,n:2,start:'2026-11-10',initial:'2026-10-14',period:'Mensal'}};
 const empty=()=>({clients:[{id:'c',name:'Cliente',status:'Ativo'}],loans:[],agreements:[],payments:[],audit:[]});
 test('HTML errors, login responses and malformed bodies never surface JSON syntax or HTML',async()=>{
