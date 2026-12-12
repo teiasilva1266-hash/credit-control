@@ -12,7 +12,7 @@ export default function FirebaseLogin() {
     event.preventDefault(); setBusy(true); setError("");
     try {
       const response = await fetch("/api/firebase/sign-in", { method:"POST", headers:{"Content-Type":"application/json",Accept:"application/json"}, credentials:"same-origin", body:JSON.stringify({email,password}) });
-      const result = await response.json().catch(()=>({}));
+      const result: any = await response.json().catch(()=>({}));
       if (!response.ok) throw new Error(result.error || "Não foi possível entrar.");
       storeFirebaseSession(result);
       router.replace("/");
