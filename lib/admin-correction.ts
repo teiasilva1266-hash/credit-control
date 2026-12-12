@@ -31,13 +31,13 @@ export function planLoanCorrection(data: any, input: LoanCorrectionInput, reason
   if (unknown.length) throw new Error("Campo não permitido na correção.");
 
   if (!changes.length) throw new Error("Nenhuma alteração foi proposta.");
-  if (changes.some((change) => change.field === "principal" && (!Number.isSafeInteger(change.after) || change.after < 1 || change.after > 1e11))) {
+  if (changes.some((change) => change.field === "principal" && (typeof change.after !== "number" || !Number.isSafeInteger(change.after) || change.after < 1 || change.after > 1e11))) {
     throw new Error("Valor principal inválido.");
   }
   if (changes.some((change) => change.field === "rate" && (typeof change.after !== "number" || !Number.isFinite(change.after) || change.after < 0 || change.after > 100))) {
     throw new Error("Taxa de juros inválida.");
   }
-  if (changes.some((change) => change.field === "n" && (!Number.isInteger(change.after) || change.after < 1 || change.after > 360))) {
+  if (changes.some((change) => change.field === "n" && (typeof change.after !== "number" || !Number.isInteger(change.after) || change.after < 1 || change.after > 360))) {
     throw new Error("Quantidade de parcelas inválida.");
   }
 
