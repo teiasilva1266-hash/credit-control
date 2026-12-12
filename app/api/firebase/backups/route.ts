@@ -1,5 +1,5 @@
-import { getFirebaseUser } from "../../firebase-auth";
-import { createFirestoreAccessTokenProvider } from "../../firebase-service-account";
+import { getFirebaseUser } from "../../../firebase-auth";
+import { createFirestoreAccessTokenProvider } from "../../../firebase-service-account";
 const json=(value:unknown,status=200)=>Response.json(value,{status,headers:{"Cache-Control":"no-store",Vary:"Authorization"}});
 function root(projectId:string,uid:string){return `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/accounts/${encodeURIComponent(uid)}/backups`;}
 export async function GET(request:Request){
