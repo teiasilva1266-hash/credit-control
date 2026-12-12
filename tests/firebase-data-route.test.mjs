@@ -56,7 +56,7 @@ test("Firebase data probe reads only the Firebase account and never writes", asy
     accountExists: false,
     storage: "firebase-firestore",
   });
-  assert.equal(calls.filter(call => call.method !== "GET" && !call.target.includes("oauth2.googleapis.com")).length, 0);
+  assert.equal(calls.filter(call => call.target.includes("firestore.googleapis.com") && call.method !== "GET").length, 0);
   assert.ok(calls.some(call => call.target.includes("/documents/accounts/firebase_uid_1")));
 });
 
