@@ -28,3 +28,9 @@ A primeira entrega não deve oferecer edição arbitrária do documento financei
 - A rota `POST /api/firebase/admin/loan-correction` consulta a carteira Firebase autenticada e retorna uma prévia somente leitura. Ela exige origem válida, UID administrativo configurado e versão esperada.
 - A rota de prévia não cria nem altera documentos, não grava auditoria e não substitui uma futura validação no endpoint de confirmação.
 - Ainda não existe endpoint de confirmação/gravação, interface administrativa ou fluxo de reversão. A configuração do UID administrativo ainda precisa ser feita no ambiente Firebase de destino antes de qualquer teste integrado.
+
+- A confirmação administrativa agora existe em `POST /api/firebase/admin/loan-correction/confirm`. Ela exige UID administrativo no servidor, origem válida, confirmação explícita e versão atual.
+- Antes da gravação, a rota cria backup Firestore com checksum; depois salva com controle otimista de versão.
+- A confirmação atual é deliberadamente limitada a `notes` e `referredBy`. Alterações de principal, juros, quantidade de parcelas, datas ou sistema financeiro são recusadas porque ainda precisam de conciliação de parcelas e pagamentos.
+- Cada correção confirmada adiciona evento à auditoria da carteira com operador UID, motivo, campos antes/depois, versão anterior e ID do backup. O identificador da solicitação impede repetição da mesma operação.
+- Testes unitários foram adicionados para trilha de auditoria, preservação de pagamentos, recusa de alteração financeira e idempotência. Ainda precisam ser executados em CI.
