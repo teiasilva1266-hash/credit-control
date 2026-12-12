@@ -12,6 +12,6 @@ test('audit distinguishes confirmed integrity errors from uncertain historical u
 });
 test('audit does not flag healthy data or mutate source records',()=>{
  const data={clients:[{id:'c'}],loans:[{id:'l',clientId:'c',installments:[{amount:1000,paid:1000,due:'2026-01-01'}]}],agreements:[],payments:[{id:'p',token:'t',loanId:'l',amount:100,date:'2026-01-02'}]};
- const before=JSON.stringify(data),r=reconcilePortfolio(data);
+ const before=JSON.stringify(data),r=reconcilePortfolio(data,'2026-02-01');
  assert.deepEqual(r.issues,[]);assert.equal(r.overdue.length,0);assert.equal(JSON.stringify(data),before);
 });
