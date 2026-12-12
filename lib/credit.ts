@@ -61,6 +61,7 @@ export function apply(data:any,a:any){data.agreements??=[];data.audit??=[];const
  }else if(a.type==='archive'){const list=a.entity==='client'?data.clients:a.entity==='agreement'?data.agreements:data.loans;const item=list.find((x:any)=>x.id===a.id);if(!item)throw Error('Registro não encontrado.');if(a.entity==='client'&&[...data.loans,...data.agreements].some((l:any)=>l.clientId===a.id&&!l.deleted&&loanBalance(l)>0))throw Error('Cliente possui dívidas em aberto. Bloqueie o cadastro se necessário.');if(a.entity==='agreement'){
  const l=data.loans.find((x:any)=>x.id===item.loanId&&!x.deleted);if(!l)throw Error('Empréstimo original não encontrado; o acordo foi preservado.');
  const receipts=data.payments.filter((p:any)=>p.agreement&&p.loanId===a.id&&!p.deleted&&!p.reversedAt).sort((x:any,y:any)=>String(x.date||'').localeCompare(String(y.date||''))||String(x.id).localeCompare(String(y.id)));
+ if(receipts.length&&l.mode==='Só Juros')throw Error('A exclusão deste acordo exige conferência especializada porque o empréstimo original é do tipo Só Juros. O acordo foi preservado.');
  const creditTotal=receipts.reduce((sum:number,p:any)=>sum+Math.max(0,Number(p.baseAmount??(p.amount-(p.lateFee||0)))),0);
  const originalBalance=l.installments.reduce((sum:number,p:any)=>sum+Math.max(0,p.amount-p.paid),0);
  if(!Number.isSafeInteger(creditTotal)||creditTotal>originalBalance)throw Error('Os pagamentos do acordo ultrapassam o saldo atual do empréstimo original. O acordo foi preservado para conferência.');
@@ -77,7 +78,7 @@ export function apply(data:any,a:any){data.agreements??=[];data.audit??=[];const
   if(remaining>0)throw Error('Não foi possível conciliar integralmente os pagamentos do acordo com o empréstimo original.');
   if(l.installments.every((p:any)=>p.paid===p.amount))status='Quitado';
   l.status=status;
-  payment.sourceAgreementId=a.id;payment.agreement=false;payment.loanId=l.id;payment.installmentId=touched.length===1?touched[0].id:null;payment.touched=touched;payment.interestAmount=interestAmount;payment.undo={before,after:{status:l.status,capitalSettled:l.capitalSettled,installments:structuredClone(l.installments)}};
+  payment.sourceAgreementId=a.id;payment.agreement=false;payment.loanId=l.id;payment.installmentId=touched.length===1?touched[0].id:null;payment.touched=touched;payment.interestAmount=interestAmount;payment.type=l.mode==='Só Juros'?'Juros':'Parcela';payment.undo={before,after:{status:l.status,capitalSettled:l.capitalSettled,installments:structuredClone(l.installments)}};
   payment.transferredFromAgreementAt=new Date().toISOString();
  }
  l.status=status;delete l.previousStatus;
