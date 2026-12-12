@@ -135,6 +135,7 @@ export class FirestoreRestAccountRepository implements AccountRepository {
     if (!currentResponse.ok) throw new Error("Não foi possível confirmar a versão atual no Firestore.");
     const latest = await currentResponse.json() as FirestoreDocument;
     if (!latest.updateTime) throw new Error("Firestore não retornou updateTime; gravação cancelada.");
+    if (Number(latest.fields?.version?.integerValue) !== expectedVersion) throw new FirestoreConflictError();
     const nextVersion = expectedVersion + 1;
     if (!Number.isSafeInteger(nextVersion)) throw new Error("Limite de versões atingido.");
     const data = requireAccountData(write.data);
