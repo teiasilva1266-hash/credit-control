@@ -40,3 +40,30 @@ test('edit screen shows prefilled agreement fields and editable partial-payment 
  const html=renderToStaticMarkup(createElement(Form,{agreement:d.agreements[0],payments:d.payments,clientName:'Cliente',busy:false,onSave:async()=>{},onCancel:()=>{}}));
  assert.match(html,/Dados do acordo/);assert.match(html,/Vencimento da parcela 2/);assert.match(html,/value="2026-02-10"/);assert.match(html,/value="300.00"/);assert.match(html,/Salvar alterações/);
 });
+
+test('deleting a paid agreement transfers its receipts to the original loan without duplicating payments',()=>{
+ const d=setup();
+ d.loans[0].installments=[
+  {id:'orig1',number:1,due:'2026-01-10',amount:50000,capital:45000,interest:5000,paid:0},
+  {id:'orig2',number:2,due:'2026-02-10',amount:50000,capital:50000,interest:0,paid:0}
+ ];
+ d.loans[0].previousStatus='Em andamento';
+ const originalPayments=d.payments.length;
+ apply(d,{type:'archive',entity:'agreement',id:'g'});
+ assert.equal(d.agreements[0].deleted,true);
+ assert.equal(d.loans[0].status,'Em andamento');
+ assert.equal(d.loans[0].installments[0].paid,40000);
+ assert.equal(loanBalance(d.loans[0]),60000);
+ assert.equal(d.payments.length,originalPayments);
+ assert.ok(d.payments.every(p=>p.loanId==='l'&&p.agreement===false&&p.sourceAgreementId==='g'));
+ assert.equal(d.payments.find(p=>p.id==='pay1').interestAmount,5000);
+ assert.equal(d.payments.find(p=>p.id==='pay2').interestAmount,5000);
+ assert.equal(receivedInterest(d.payments,d.loans,d.agreements),10000);
+});
+test('does not delete a paid agreement if its receipts exceed the original loan balance',()=>{
+ const d=setup();
+ d.loans[0].installments=[{id:'orig1',number:1,due:'2026-01-10',amount:20000,capital:20000,interest:0,paid:0}];
+ const before=structuredClone(d);
+ assert.throws(()=>apply(d,{type:'archive',entity:'agreement',id:'g'}),/ultrapassam o saldo/);
+ assert.deepEqual(d,before);
+});
