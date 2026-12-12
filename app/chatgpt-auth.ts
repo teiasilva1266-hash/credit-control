@@ -201,10 +201,17 @@ export function isCloudflareAccessMode(): boolean {
   return (env as unknown as AuthRuntimeEnv).CREDIT_CONTROL_AUTH_MODE === "cloudflare-access";
 }
 
-export function chatGPTSignOutPath(returnTo = "/"): string {
+export async function chatGPTSignOutPath(returnTo = "/"): Promise<string> {
   const safeReturnTo = safeRelativeReturnPath(returnTo);
   if (!isCloudflareAccessMode()) return safeReturnTo;
-  return "/cdn-cgi/access/logout?returnTo=" + encodeURIComponent(safeReturnTo);
+
+  // Cloudflare Access requires an absolute returnTo URL, not a relative path.
+  const requestHeaders = await headers();
+  const host = requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host");
+  if (!host || !/^[a-z0-9.-]+(?::\d{1,5})?$/i.test(host)) return "/entrar";
+  const origin = "https://" + host;
+  const absoluteReturnTo = new URL(safeReturnTo, origin).toString();
+  return "/cdn-cgi/access/logout?returnTo=" + encodeURIComponent(absoluteReturnTo);
 }
 
 function safeRelativeReturnPath(value: string): string {
