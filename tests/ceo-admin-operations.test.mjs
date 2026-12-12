@@ -45,3 +45,33 @@ test('CEO reversal after renegotiation still refuses if original installments ch
  assert.throws(()=>apply(data,{type:'reversePayment',paymentId:'pay1',reason:'Correção solicitada pelo CEO',confirmation:'ESTORNAR'}),/alteradas depois/);
  assert.deepEqual(data,snapshot);
 });
+
+test('CEO restores an archived agreement and re-links the original loan without reviving reversed receipts',()=>{
+ const data={clients:[{id:'c',name:'Cliente',document:'12345678901'}],loans:[{id:'l',clientId:'c',status:'Em andamento',principal:10000,installments:[]}],agreements:[{id:'g',loanId:'l',clientId:'c',status:'Em andamento',principal:10000,archivedOriginalStatus:'Em andamento',deleted:true,installments:[{id:'p',number:1,due:'2026-12-10',amount:10000,capital:10000,interest:0,paid:0}]}],payments:[{id:'pay',loanId:'g',agreement:true,amount:10000,deleted:true,reversedAt:'2026-12-12T12:00:00.000Z'}],audit:[]};
+ apply(data,{type:'restore',entity:'agreement',id:'g'});
+ assert.equal(data.agreements[0].deleted,false);
+ assert.equal(data.loans[0].status,'Renegociado');
+ assert.equal(data.loans[0].previousStatus,'Em andamento');
+ assert.equal(data.payments[0].deleted,true);
+ assert.ok(data.payments[0].reversedAt);
+ assert.equal(data.agreements[0].archivedOriginalStatus,undefined);
+});
+
+test('CEO restores clients and loans, but rejects duplicate documents and missing active owners',()=>{
+ const data={clients:[{id:'c',name:'Cliente',document:'12345678901',deleted:true},{id:'other',name:'Outro',document:'12345678901'}],loans:[{id:'l',clientId:'c',deleted:true,status:'Em andamento',installments:[]}],agreements:[],payments:[],audit:[]};
+ const snapshot=structuredClone(data);
+ assert.throws(()=>apply(data,{type:'restore',entity:'client',id:'c'}),/documento/);
+ assert.deepEqual(data,snapshot);
+ data.clients[1].deleted=true;
+ apply(data,{type:'restore',entity:'client',id:'c'});
+ apply(data,{type:'restore',entity:'loan',id:'l'});
+ assert.equal(data.clients[0].deleted,false);
+ assert.equal(data.loans[0].deleted,false);
+});
+
+test('restoring an agreement fails atomically when another active agreement already owns the loan',()=>{
+ const data={clients:[{id:'c',name:'Cliente'}],loans:[{id:'l',clientId:'c',status:'Renegociado',previousStatus:'Em andamento',installments:[]}],agreements:[{id:'old',loanId:'l',clientId:'c',deleted:true,archivedOriginalStatus:'Em andamento'},{id:'new',loanId:'l',clientId:'c',deleted:false}],payments:[],audit:[]};
+ const snapshot=structuredClone(data);
+ assert.throws(()=>apply(data,{type:'restore',entity:'agreement',id:'old'}),/outro acordo ativo/);
+ assert.deepEqual(data,snapshot);
+});
