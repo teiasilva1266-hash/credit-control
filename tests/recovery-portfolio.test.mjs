@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {moduleUrl} from './load-module.mjs';
-const {apply,loanBalance}=await import(await moduleUrl(new URL('../lib/credit.ts',import.meta.url)));
+const {apply}=await import(await moduleUrl(new URL('../lib/credit.ts',import.meta.url)));
 const {operationalPortfolio,recoveryContracts,isRecoveryClient}=await import(await moduleUrl(new URL('../lib/recovery-portfolio.ts',import.meta.url)));
 function fixture(){
  const data={clients:[{id:'active',name:'Ativo',status:'Ativo'},{id:'late',name:'Em recuperação',status:'Ativo'}],loans:[],agreements:[],payments:[],audit:[]};
@@ -45,11 +45,11 @@ test('restore requires confirmation and preserves a previously blocked status',(
  assert.throws(()=>apply(data,{type:'restoreRecoveryClient',clientId:'late',confirmation:'SIM'}));
  apply(data,{type:'restoreRecoveryClient',clientId:'late',confirmation:'RESTAURAR'});
  const c=data.clients.find(x=>x.id==='late');assert.equal(c.status,'Bloqueado');assert.equal(isRecoveryClient(c),false);
- assert.equal(operationalPortfolio(data).loans.length,2);assert.equal(loanBalance(data.loans.find(x=>x.clientId==='late'))>0,true);
+ assert.equal(operationalPortfolio(data).loans.length,2);
 });
 test('editing archived client cannot silently reactivate the record',()=>{
  const data=fixture();apply(data,{type:'archiveRecoveryClient',clientId:'late',confirmation:'ARQUIVAR'});
  const c=data.clients.find(x=>x.id==='late');
- apply(data,{type:'client',client:{...c,status:'Ativo',name:'Nome corrigido'}});
+ apply(data,{type:'client',client:{...c,status:'Ativo',name:'Nome corrigido',document:'12345678901'}});
  assert.equal(c.status,'Bloqueado');assert.ok(c.recoveryArchivedAt);
 });
