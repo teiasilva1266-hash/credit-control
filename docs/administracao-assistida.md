@@ -34,3 +34,11 @@ A primeira entrega não deve oferecer edição arbitrária do documento financei
 - A confirmação atual é deliberadamente limitada a `notes` e `referredBy`. Alterações de principal, juros, quantidade de parcelas, datas ou sistema financeiro são recusadas porque ainda precisam de conciliação de parcelas e pagamentos.
 - Cada correção confirmada adiciona evento à auditoria da carteira com operador UID, motivo, campos antes/depois, versão anterior e ID do backup. O identificador da solicitação impede repetição da mesma operação.
 - Testes unitários foram adicionados para trilha de auditoria, preservação de pagamentos, recusa de alteração financeira e idempotência. Ainda precisam ser executados em CI.
+
+## Interface administrativa
+- A navegação do aplicativo recebeu a seção "Administração".
+- A tela lista empréstimos e permite preparar prévia e confirmar somente alterações em observações e indicação.
+- A tela apresenta motivo obrigatório, valores anteriores/novos, versão dos dados e confirmação explícita.
+- Após a confirmação, recarrega a carteira pela rota Firebase.
+- O acesso visual não é considerado autorização: as duas rotas verificam novamente o UID configurado no servidor.
+- A tela ainda não está liberada operacionalmente enquanto `CREDIT_CONTROL_ADMIN_UID` não estiver configurado no ambiente de execução e os testes/CI não forem aprovados.
