@@ -41,6 +41,26 @@ export function planLoanCorrection(data: any, input: LoanCorrectionInput, reason
     throw new Error("Quantidade de parcelas inválida.");
   }
 
+  const allowed = {
+    period: ["Mensal", "Semanal", "Quinzenal"],
+    system: ["Simples", "Price", "SAC"],
+    mode: ["Parcelas", "Só Juros"],
+  } as const;
+  for (const change of changes) {
+    if (change.field in allowed) {
+      const values = allowed[change.field as keyof typeof allowed] as readonly string[];
+      if (typeof change.after !== "string" || !values.includes(change.after)) throw new Error("Configuração financeira inválida.");
+    }
+    if (["start", "initial"].includes(change.field)) {
+      if (typeof change.after !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(change.after) || Number.isNaN(Date.parse(change.after + "T12:00:00Z"))) {
+        throw new Error("Data inválida.");
+      }
+    }
+    if (["notes", "referredBy"].includes(change.field) && (typeof change.after !== "string" || change.after.length > (change.field === "notes" ? 4000 : 150))) {
+      throw new Error("Texto excede o limite permitido.");
+    }
+  }
+
   const paidInstallments = (loan.installments ?? []).filter((item: any) => Number(item.paid) > 0).length;
   const relatedPayments = (data.payments ?? []).filter((item: any) => item.loanId === loan.id).length;
   const agreements = (data.agreements ?? []).filter((item: any) => item.loanId === loan.id && !item.deleted).length;
