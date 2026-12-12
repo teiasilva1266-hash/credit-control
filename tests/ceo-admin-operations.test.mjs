@@ -23,3 +23,25 @@ test('agreement deletion fails atomically when a linked receipt cannot be safely
  assert.throws(()=>apply(data,{type:'archive',entity:'agreement',id:'g'}));
  assert.deepEqual(data,snapshot);
 });
+
+test('CEO can reverse an original-loan receipt after renegotiation without undoing the agreement',()=>{
+ const before={status:'Em andamento',installments:[{id:'p1',number:1,due:'2026-12-10',amount:30000,capital:20000,interest:10000,paid:0}]};
+ const after={status:'Em andamento',installments:[{id:'p1',number:1,due:'2026-12-10',amount:30000,capital:20000,interest:10000,paid:30000}]};
+ const data={clients:[{id:'c',name:'Cliente'}],loans:[{id:'l',clientId:'c',status:'Renegociado',previousStatus:'Em andamento',principal:20000,installments:structuredClone(after.installments)}],agreements:[{id:'g',loanId:'l',clientId:'c',status:'Em andamento',principal:30000,installments:[{id:'g1',number:1,due:'2027-01-10',amount:30000,capital:30000,interest:0,paid:0}]}],payments:[{id:'pay1',loanId:'l',clientId:'c',agreement:false,amount:30000,type:'Parcela',date:'2026-12-10',undo:{before,after}}],audit:[]};
+ apply(data,{type:'reversePayment',paymentId:'pay1',reason:'Correção solicitada pelo CEO',confirmation:'ESTORNAR'});
+ assert.equal(data.payments[0].deleted,true);
+ assert.ok(data.payments[0].reversedAt);
+ assert.equal(data.loans[0].status,'Renegociado');
+ assert.deepEqual(data.loans[0].installments,before.installments);
+ assert.equal(data.agreements[0].deleted,undefined);
+ assert.equal(data.agreements[0].installments[0].paid,0);
+});
+
+test('CEO reversal after renegotiation still refuses if original installments changed later',()=>{
+ const before={status:'Em andamento',installments:[{id:'p1',number:1,due:'2026-12-10',amount:30000,capital:20000,interest:10000,paid:0}]};
+ const after={status:'Em andamento',installments:[{id:'p1',number:1,due:'2026-12-10',amount:30000,capital:20000,interest:10000,paid:30000}]};
+ const data={clients:[{id:'c',name:'Cliente'}],loans:[{id:'l',clientId:'c',status:'Renegociado',previousStatus:'Em andamento',principal:20000,installments:[{...after.installments[0],amount:31000}]}],agreements:[{id:'g',loanId:'l',clientId:'c',status:'Em andamento',installments:[]}],payments:[{id:'pay1',loanId:'l',clientId:'c',agreement:false,amount:30000,undo:{before,after}}],audit:[]};
+ const snapshot=structuredClone(data);
+ assert.throws(()=>apply(data,{type:'reversePayment',paymentId:'pay1',reason:'Correção solicitada pelo CEO',confirmation:'ESTORNAR'}),/alteradas depois/);
+ assert.deepEqual(data,snapshot);
+});
