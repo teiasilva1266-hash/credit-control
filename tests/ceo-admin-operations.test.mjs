@@ -88,3 +88,30 @@ test('CEO can archive a client with open financial history without changing loan
  assert.equal(data.clients[0].deleted,false);
  assert.equal(loanBalance(data.loans[0]),10000);
 });
+
+test('CEO financial adjustment preserves paid installments and receipts and audits new future terms',()=>{
+ const paid={id:'paid-1',number:1,due:'2026-12-10',amount:30000,capital:20000,interest:10000,paid:30000};
+ const pending={id:'pending-2',number:2,due:'2027-01-10',amount:30000,capital:20000,interest:10000,paid:0};
+ const receipt={id:'receipt-1',loanId:'l',clientId:'c',installmentId:'paid-1',amount:30000,date:'2026-12-10',type:'Parcela',token:'receipt-token'};
+ const data={clients:[{id:'c',name:'Cliente'}],loans:[{id:'l',clientId:'c',principal:40000,rate:10,period:'Mensal',system:'Simples',mode:'Parcelas',status:'Em andamento',installments:[structuredClone(paid),structuredClone(pending)]}],agreements:[],payments:[structuredClone(receipt)],audit:[]};
+ apply(data,{type:'adjustLoan',loanId:'l',adjustment:{principal:20000,rate:2,n:3,start:'2027-02-10',reason:'Revisão administrativa aprovada'}});
+ assert.deepEqual(data.loans[0].installments[0],paid);
+ assert.deepEqual(data.payments[0],receipt);
+ assert.equal(data.loans[0].principal,20000);
+ assert.equal(data.loans[0].rate,2);
+ assert.equal(data.loans[0].installments.length,4);
+ assert.deepEqual(data.loans[0].installments.slice(1).map(p=>p.due),['2027-02-10','2027-03-10','2027-04-10']);
+ assert.equal(data.audit.length,1);
+ assert.equal(data.audit[0].type,'adjustLoan');
+ assert.equal(data.audit[0].reason,'Revisão administrativa aprovada');
+ assert.equal(data.audit[0].before.principal,40000);
+ assert.equal(data.audit[0].after.principal,20000);
+});
+
+test('CEO financial adjustment rejects partial payments, active agreements and invalid reasons atomically',()=>{
+ const make=()=>({clients:[{id:'c',name:'Cliente'}],loans:[{id:'l',clientId:'c',principal:40000,rate:10,period:'Mensal',system:'Simples',mode:'Parcelas',status:'Em andamento',installments:[{id:'p1',number:1,due:'2026-12-10',amount:30000,capital:20000,interest:10000,paid:10000},{id:'p2',number:2,due:'2027-01-10',amount:30000,capital:20000,interest:10000,paid:0}]}],agreements:[],payments:[],audit:[]});
+ const action={type:'adjustLoan',loanId:'l',adjustment:{principal:20000,rate:2,n:2,start:'2027-02-10',reason:'Ajuste aprovado'}};
+ let data=make(),snapshot=structuredClone(data);assert.throws(()=>apply(data,action),/parcialmente paga/);assert.deepEqual(data,snapshot);
+ data=make();data.loans[0].installments[0].paid=30000;data.loans[0].installments[0].amount=30000;data.agreements.push({id:'g',loanId:'l',deleted:false});snapshot=structuredClone(data);assert.throws(()=>apply(data,action),/renegociado/);assert.deepEqual(data,snapshot);
+ data=make();data.loans[0].installments[0].paid=30000;snapshot=structuredClone(data);assert.throws(()=>apply(data,{...action,adjustment:{...action.adjustment,reason:'x'}}),/motivo/);assert.deepEqual(data,snapshot);
+});
