@@ -1,0 +1,31 @@
+name: Firebase migration checks
+
+on:
+  push:
+    branches: [firebase-migration]
+  pull_request:
+    branches: [firebase-migration]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: firebase-migration-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  auth-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.13.1
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Run Firebase authentication and persistence validation tests
+        run: node --test tests/firebase-auth.test.mjs tests/persistence-validation.test.mjs
