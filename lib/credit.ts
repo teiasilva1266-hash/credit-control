@@ -49,6 +49,32 @@ export function apply(data:any,a:any){data.agreements??=[];data.audit??=[];const
   apply(temp,{type:'loan',loan:{...a.loan,referredBy:a.loan.referredBy??existing.referredBy}});
   Object.assign(existing,(temp.loans as any[])[0],{id:existing.id,created:existing.created});
  }
+ }else if(a.type==='adjustLoan'){
+ const existing=data.loans.find((l:any)=>l.id===a.loanId&&!l.deleted);
+ if(!existing)throw Error('Empréstimo não encontrado.');
+ if(['Quitado','Renegociado'].includes(existing.status)||data.agreements.some((g:any)=>g.loanId===existing.id&&!g.deleted))throw Error('Empréstimo quitado ou renegociado não aceita ajuste direto. Ajuste o acordo ativo ou reverta a renegociação primeiro.');
+ const adjustment=a.adjustment||{};
+ if(Object.keys(adjustment).some(k=>!['principal','rate','n','start','reason'].includes(k)))throw Error('Campos de ajuste inválidos.');
+ const reason=text(adjustment.reason,500);
+ if(reason.length<5)throw Error('Informe o motivo do ajuste (mínimo de 5 caracteres).');
+ const principal=amount(adjustment.principal),rate=Number(adjustment.rate),n=Number(adjustment.n),start=String(adjustment.start||'');
+ if(!Number.isFinite(rate)||rate<0||rate>100)throw Error('Taxa de juros inválida.');
+ if(!Number.isInteger(n)||n<1||n>360)throw Error('Quantidade de parcelas inválida.');
+ nextDate(start,0);
+ const rows=existing.installments||[];
+ if(rows.some((p:any)=>p.paid>0&&p.paid<p.amount))throw Error('Existe parcela parcialmente paga. Regularize essa parcela antes do ajuste para preservar o histórico.');
+ const paidRows=rows.filter((p:any)=>p.paid===p.amount&&p.amount>0);
+ const pendingRows=rows.filter((p:any)=>p.amount>p.paid);
+ if(!pendingRows.length)throw Error('Não existem parcelas em aberto para ajustar.');
+ const pendingIds=new Set(pendingRows.map((p:any)=>p.id));
+ if(data.payments.some((p:any)=>p.loanId===existing.id&&!p.deleted&&!p.reversedAt&&pendingIds.has(p.installmentId)))throw Error('Há recebimento vinculado a uma parcela em aberto. Faça a conferência antes do ajuste.');
+ const mode=existing.mode||'Parcelas',period=existing.period||'Mensal',system=existing.system||'Simples';
+ const generated=schedule(principal,rate,n,start,period,system,mode);
+ const nextNumber=Math.max(0,...paidRows.map((p:any)=>Number(p.number)||0));
+ generated.forEach((p:any,i:number)=>{p.number=nextNumber+i+1;});
+ const before={principal:existing.principal,rate:existing.rate,installments:pendingRows.map((p:any)=>({number:p.number,due:p.due,amount:p.amount,paid:p.paid}))};
+ existing.principal=principal;existing.rate=rate;existing.installments=[...paidRows,...generated].sort((x:any,y:any)=>x.number-y.number);existing.status='Em andamento';
+ data.audit.push({id:id(),type:'adjustLoan',date:new Date().toISOString(),loanId:existing.id,clientId:existing.clientId,reason,before,after:{principal,rate,installments:generated.map((p:any)=>({number:p.number,due:p.due,amount:p.amount}))}});
  }else if(a.type==='loan'){if(a.token!==undefined&&(typeof a.token!=='string'||a.token.length<16||a.token.length>100))throw Error('Identificação do cadastro inválida.');if(a.token&&data.loans.some((l:any)=>l.creationToken===a.token))return data;const l=a.loan;client(l.clientId);const system=l.system||'Simples',mode=l.mode||'Parcelas',paidCount=Number(l.paidCount||0);if(!Number.isInteger(paidCount)||paidCount<0||paidCount>l.n)throw Error('Número de parcelas já pagas inválido.');if(l.initial&&l.initial>l.start)throw Error('Vencimento deve ser posterior à data inicial.');const installments=schedule(l.principal,l.rate,l.n,l.start,l.period,system,mode);for(const p of installments.slice(0,paidCount))p.paid=p.amount;data.loans.unshift({id:id(),...(a.token?{creationToken:a.token}:{}),clientId:l.clientId,kind:l.kind||'Empréstimo',principal:l.principal,rate:l.rate,period:l.period,system,mode,initial:l.initial||today(),created:today(),notes:text(l.notes,4000),referredBy:text(l.referredBy,150),status:paidCount===l.n&&mode!=='Só Juros'?'Quitado':'Em andamento',installments});
  }else if(a.type==='editAgreement'){const index=data.agreements.findIndex((g:any)=>g.id===a.agreement?.id&&!g.deleted);if(index<0)throw Error('Acordo não encontrado.');data.agreements[index]=editAgreement(data.agreements[index],a.agreement,data.payments);
  }else if(a.type==='agreement'){const l=data.loans.find((x:any)=>x.id===a.loanId&&!x.deleted);if(!l||loanBalance(l)<=0||l.status==='Renegociado')throw Error('Selecione uma dívida em aberto.');const total=amount(a.amount);const installments=schedule(total,0,a.n,a.start,'Mensal');data.agreements.unshift({id:id(),loanId:l.id,clientId:l.clientId,principal:total,original:loanBalance(l),created:today(),notes:text(a.notes,4000),period:'Mensal',mode:'Parcelas',kind:'Acordo',status:'Em andamento',installments});l.previousStatus=l.status;l.status='Renegociado';
