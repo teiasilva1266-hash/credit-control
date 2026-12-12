@@ -42,3 +42,14 @@ A primeira entrega não deve oferecer edição arbitrária do documento financei
 - Após a confirmação, recarrega a carteira pela rota Firebase.
 - O acesso visual não é considerado autorização: as duas rotas verificam novamente o UID configurado no servidor.
 - A tela ainda não está liberada operacionalmente enquanto `CREDIT_CONTROL_ADMIN_UID` não estiver configurado no ambiente de execução e os testes/CI não forem aprovados.
+
+## Prévia de conciliação financeira (somente leitura)
+- Criado `lib/admin-financial-reconciliation.ts` para produzir proposta de recálculo sem alterar a carteira.
+- Criada a rota autenticada `POST /api/firebase/admin/loan-reconciliation`, com verificação de origem, UID administrativo e versão Firestore.
+- A prévia preserva parcelas com recebimento e seus IDs; só propõe regenerar a cauda sem pagamentos.
+- A composição do capital em aberto considera o capital já amortizado pelas parcelas pagas; para contratos parcelados, a diferença do capital corrigido é aplicada ao saldo de capital ainda não recebido.
+- Rejeita contratos renegociados/com acordo ativo, pagamentos fora de sequência, mudança de modalidade, inconsistências de parcela e alteração da data inicial após recebimentos.
+- A prévia retorna antes/depois, pagamentos preservados e contagem de parcelas preservadas/regeneradas.
+- `writesData:false`: não cria backup, não salva e não altera dados.
+- Foram criados testes unitários para preservação de histórico e bloqueios conservadores. Ainda precisam ser executados.
+- Não existe endpoint de confirmação financeira nesta etapa. A gravação continua bloqueada até revisão contábil do algoritmo e testes de integração.
