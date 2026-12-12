@@ -45,7 +45,8 @@ export function planFinancialReconciliation(data: any, input: {
     ? [{ field, before: loan[field] ?? null, after: input[field] }] : []);
   if (!changes.length) throw new Error("Nenhuma alteração financeira foi proposta.");
 
-  const installments = Array.isArray(loan.installments) ? loan.installments : [];\n  const target: any = { ...loan, n: loan.n ?? installments.length, start: loan.start ?? installments[0]?.due };
+  const installments = Array.isArray(loan.installments) ? loan.installments : [];
+  const target: any = { ...loan, n: loan.n ?? installments.length, start: loan.start ?? installments[0]?.due };
   for (const change of changes) target[change.field] = change.after;
   safeAmount(target.principal, "Capital");
   if (typeof target.rate !== "number" || !Number.isFinite(target.rate) || target.rate < 0 || target.rate > 100) throw new Error("Taxa de juros inválida.");
@@ -56,7 +57,6 @@ export function planFinancialReconciliation(data: any, input: {
   if (!["Parcelas", "Só Juros"].includes(target.mode || "Parcelas")) throw new Error("Modalidade inválida.");
   if ((target.mode || "Parcelas") !== (loan.mode || "Parcelas")) throw new Error("A troca entre Só Juros e Parcelas exige uma conversão contratual separada.");
 
-  const installments = Array.isArray(loan.installments) ? loan.installments : [];
   if (!installments.length) throw new Error("Contrato sem parcelas para conciliar.");
   const paidIndexes = installments.flatMap((item: any, index: number) => Number(item.paid || 0) > 0 ? [index] : []);
   const lastPaid = paidIndexes.length ? Math.max(...paidIndexes) : -1;
@@ -123,7 +123,8 @@ export function planFinancialReconciliation(data: any, input: {
         ...future[index], number: paid.length + index + 1, amount: 0, capital: 0, interest: 0, paid: 0,
       }));
     } else {
-      const firstFutureDue = changes.some((change) => change.field === "start") ? target.start : (future[0]?.due || target.start);\n      const template = schedule(futureCapital, target.rate, futureCount, firstFutureDue,
+      const firstFutureDue = changes.some((change) => change.field === "start") ? target.start : (future[0]?.due || target.start);
+      const template = schedule(futureCapital, target.rate, futureCount, firstFutureDue,
         target.period, target.system || "Simples", mode);
       regenerated = template.map((item: any, index: number) => ({
         ...item,
