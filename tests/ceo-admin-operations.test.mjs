@@ -75,3 +75,16 @@ test('restoring an agreement fails atomically when another active agreement alre
  assert.throws(()=>apply(data,{type:'restore',entity:'agreement',id:'old'}),/outro acordo ativo/);
  assert.deepEqual(data,snapshot);
 });
+
+test('CEO can archive a client with open financial history without changing loans, agreements or receipts',()=>{
+ const data={clients:[{id:'c',name:'Cliente',document:'12345678901'}],loans:[{id:'l',clientId:'c',status:'Em andamento',principal:10000,installments:[{id:'p',number:1,due:'2026-12-20',amount:10000,capital:10000,interest:0,paid:0}]}],agreements:[],payments:[],audit:[]};
+ const loanBefore=structuredClone(data.loans),paymentsBefore=structuredClone(data.payments);
+ apply(data,{type:'archive',entity:'client',id:'c'});
+ assert.equal(data.clients[0].deleted,true);
+ assert.deepEqual(data.loans,loanBefore);
+ assert.deepEqual(data.payments,paymentsBefore);
+ assert.equal(loanBalance(data.loans[0]),10000);
+ apply(data,{type:'restore',entity:'client',id:'c'});
+ assert.equal(data.clients[0].deleted,false);
+ assert.equal(loanBalance(data.loans[0]),10000);
+});
