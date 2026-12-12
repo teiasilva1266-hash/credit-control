@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, feature/carteira-inadimplentes]
+    branches: [main, feature/carteira-inadimplentes, feat/administracao-assistida]
 
 permissions:
   contents: read
