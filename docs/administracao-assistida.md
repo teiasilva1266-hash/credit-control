@@ -47,11 +47,12 @@ A primeira entrega não deve oferecer edição arbitrária do documento financei
 - Criado `lib/admin-financial-reconciliation.ts` para produzir proposta de recálculo sem alterar a carteira.
 - Criada a rota autenticada `POST /api/firebase/admin/loan-reconciliation`, com verificação de origem, UID administrativo e versão Firestore.
 - A prévia preserva parcelas com recebimento e seus IDs; só propõe regenerar a cauda sem pagamentos.
-- A composição do capital em aberto considera o capital já amortizado pelas parcelas pagas; para contratos parcelados, a diferença do capital corrigido é aplicada ao saldo de capital ainda não recebido.
-- Rejeita contratos renegociados/com acordo ativo, pagamentos fora de sequência, mudança de modalidade, inconsistências de parcela e alteração da data inicial após recebimentos.
+- A composição do capital em aberto considera o capital já amortizado pelas parcelas integralmente pagas; a diferença do capital corrigido é aplicada ao saldo ainda não recebido. Em contratos Só Juros sem recebimentos, o principal permanece integralmente em aberto.
+- Rejeita parcelas parcialmente pagas, pagamentos sem vínculo/trilha de reversão, divergência entre pagamentos e valores recebidos, amortizações extraordinárias, quitações, acordos, pagamentos fora de sequência, mudança de modalidade e alteração do primeiro vencimento após recebimentos.
+- A prévia não tenta reconstruir históricos ambíguos: esses casos exigem conciliação especializada e permanecem sem gravação.
 - A prévia retorna antes/depois, pagamentos preservados e contagem de parcelas preservadas/regeneradas.
 - `writesData:false`: não cria backup, não salva e não altera dados.
-- Foram criados testes unitários para preservação de histórico e bloqueios conservadores. Ainda precisam ser executados.
+- Foram ampliados testes unitários para parcelas integrais, parciais, pagamentos divergentes, amortizações extraordinárias, datas, acordos e contratos Só Juros. A execução ainda depende do CI da branch.
 - Não existe endpoint de confirmação financeira nesta etapa. A gravação continua bloqueada até revisão contábil do algoritmo e testes de integração.
 
 ## Interface de prévia financeira
