@@ -10,7 +10,14 @@ export default function AdminPanel({ loans, clients, version, onSaved }: Props) 
   const [notes, setNotes] = useState("");
   const [referredBy, setReferredBy] = useState("");
   const [reason, setReason] = useState("");
-  const [preview, setPreview] = useState<any>(null);\n  const [financialPreview, setFinancialPreview] = useState<any>(null);\n  const [principal, setPrincipal] = useState("");\n  const [rate, setRate] = useState("");\n  const [installmentCount, setInstallmentCount] = useState("");\n  const [start, setStart] = useState("");\n  const [period, setPeriod] = useState("Mensal");\n  const [system, setSystem] = useState("Simples");
+  const [preview, setPreview] = useState<any>(null);
+  const [financialPreview, setFinancialPreview] = useState<any>(null);
+  const [principal, setPrincipal] = useState("");
+  const [rate, setRate] = useState("");
+  const [installmentCount, setInstallmentCount] = useState("");
+  const [start, setStart] = useState("");
+  const [period, setPeriod] = useState("Mensal");
+  const [system, setSystem] = useState("Simples");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -97,7 +104,7 @@ export default function AdminPanel({ loans, clients, version, onSaved }: Props) 
           <div className="preview"><b>Histórico do empréstimo</b><p>Capital: {money(selected.principal)} · Parcelas: {selected.installments?.length || 0} · Cliente: {clientName(selected.clientId)}</p><p>Pagamentos vinculados: {selected.installments?.filter((item: any) => Number(item.paid) > 0).length || 0} parcelas com recebimento.</p></div>
           <label style={{ display: "block", marginBottom: 14 }}>Observações<textarea value={notes} maxLength={4000} onChange={(e) => { setNotes(e.target.value); setPreview(null); }}/></label>
           <label style={{ display: "block", marginBottom: 14 }}>Quem indicou<input value={referredBy} maxLength={150} onChange={(e) => { setReferredBy(e.target.value); setPreview(null); }}/></label>
-          <label style={{ display: "block", marginBottom: 14 }}>Motivo da correção *<textarea required minLength={8} maxLength={1000} value={reason} onChange={(e) => { setReason(e.target.value); setPreview(null); }} placeholder="Explique por que esta correção é necessária."/></label>
+          <label style={{ display: "block", marginBottom: 14 }}>Motivo da correção *<textarea required minLength={8} maxLength={1000} value={reason} onChange={(e) => { setReason(e.target.value); setPreview(null); setFinancialPreview(null); }} placeholder="Explique por que esta correção é necessária."/></label>
           <button className="primary" disabled={busy || !reason.trim() || (notes === (selected.notes || "") && referredBy === (selected.referredBy || ""))}>{busy ? "Preparando…" : "Preparar prévia"}</button>
         </>}
       </form>
@@ -107,12 +114,12 @@ export default function AdminPanel({ loans, clients, version, onSaved }: Props) 
           <p>Simule uma correção contratual. O sistema preserva parcelas já recebidas e só propõe recalcular parcelas futuras. Nenhum dado é gravado.</p>
           <form onSubmit={prepareFinancialPreview}>
             <div className="form-grid">
-              <label>Capital corrigido (R$)<input type="number" min="0.01" step="0.01" value={principal} onChange={(e) => setPrincipal(e.target.value)}/></label>
-              <label>Taxa de juros (%)<input type="number" min="0" max="100" step="0.01" value={rate} onChange={(e) => setRate(e.target.value)}/></label>
-              <label>Quantidade total de parcelas<input type="number" min="1" max="360" value={installmentCount} onChange={(e) => setInstallmentCount(e.target.value)}/></label>
-              <label>Primeiro vencimento<input type="date" value={start} onChange={(e) => setStart(e.target.value)}/></label>
-              <label>Periodicidade<select value={period} onChange={(e) => setPeriod(e.target.value)}><option>Mensal</option><option>Semanal</option><option>Quinzenal</option></select></label>
-              <label>Sistema de amortização<select value={system} onChange={(e) => setSystem(e.target.value)}><option>Simples</option><option>Price</option><option>SAC</option></select></label>
+              <label>Capital corrigido (R$)<input type="number" min="0.01" step="0.01" value={principal} onChange={(e) => { setPrincipal(e.target.value); setFinancialPreview(null); }}/></label>
+              <label>Taxa de juros (%)<input type="number" min="0" max="100" step="0.01" value={rate} onChange={(e) => { setRate(e.target.value); setFinancialPreview(null); }}/></label>
+              <label>Quantidade total de parcelas<input type="number" min="1" max="360" value={installmentCount} onChange={(e) => { setInstallmentCount(e.target.value); setFinancialPreview(null); }}/></label>
+              <label>Primeiro vencimento<input type="date" value={start} onChange={(e) => { setStart(e.target.value); setFinancialPreview(null); }}/></label>
+              <label>Periodicidade<select value={period} onChange={(e) => { setPeriod(e.target.value); setFinancialPreview(null); }}><option>Mensal</option><option>Semanal</option><option>Quinzenal</option></select></label>
+              <label>Sistema de amortização<select value={system} onChange={(e) => { setSystem(e.target.value); setFinancialPreview(null); }}><option>Simples</option><option>Price</option><option>SAC</option></select></label>
             </div>
             <button className="primary" disabled={busy || !reason.trim()}>{busy ? "Calculando…" : "Calcular prévia financeira"}</button>
           </form>
