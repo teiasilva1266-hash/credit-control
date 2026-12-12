@@ -5,7 +5,7 @@ function duplicates(rows:any[],key:string){
  return [...dupes];
 }
 // Read-only audit. Historical payments without a contract link are uncertain, not auto-corrected.
-export function reconcilePortfolio(data:any){
+export function reconcilePortfolio(data:any,date:string){
  const clients=data.clients||[],loans=data.loans||[],agreements=data.agreements||[],payments=(data.payments||[]).filter((p:any)=>!p.deleted);
  const clientIds=new Set(clients.filter((c:any)=>!c.deleted).map((c:any)=>c.id));
  const contracts=[...loans,...agreements].filter((x:any)=>!x.deleted);
@@ -23,7 +23,7 @@ export function reconcilePortfolio(data:any){
  if(invalidInstallments.length)issues.push({status:'confirmado',category:'Parcela inconsistente',count:invalidInstallments.length,description:'Parcelas com valor ou baixa fora dos limites.'});
  const unlinked=payments.filter((p:any)=>!p.loanId||!contractIds.has(p.loanId));
  if(unlinked.length)issues.push({status:'incerto',category:'Histórico sem vínculo',count:unlinked.length,description:'Recebimentos sem contrato atual correspondente. Conferir origem; nenhum registro foi alterado.'});
- const overdue=contracts.flatMap((c:any)=> (c.installments||[]).filter((p:any)=>p.amount>p.paid&&dateOk(p.due)).map((p:any)=>({contractId:c.id,clientId:c.clientId,due:p.due,amount:p.amount-p.paid,agreement:agreements.some((a:any)=>a.id===c.id)})));
+ const overdue=contracts.flatMap((c:any)=> (c.installments||[]).filter((p:any)=>p.amount>p.paid&&dateOk(p.due)&&p.due<date).map((p:any)=>({contractId:c.id,clientId:c.clientId,due:p.due,amount:p.amount-p.paid,agreement:agreements.some((a:any)=>a.id===c.id)})));
  const archivedClients=new Set(clients.filter((c:any)=>!c.deleted&&c.recoveryArchivedAt).map((c:any)=>c.id));
  const operationalOverdue=overdue.filter((p:any)=>!archivedClients.has(p.clientId));
  return {issues,counts:{clients:clients.filter((c:any)=>!c.deleted&&!c.recoveryArchivedAt).length,loans:loans.filter((l:any)=>!l.deleted&&!archivedClients.has(l.clientId)&&l.status!=='Quitado'&&l.status!=='Renegociado').length,agreements:agreements.filter((a:any)=>!a.deleted&&!archivedClients.has(a.clientId)&&a.status!=='Quitado').length,payments:payments.length,overdue:operationalOverdue.length},overdue};
