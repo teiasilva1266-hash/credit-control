@@ -5,6 +5,7 @@ export const dynamic = "force-dynamic";
 export default async function SignIn() {
   const user = await getChatGPTUser();
   const accessMode = isCloudflareAccessMode();
+  const signOutPath = accessMode ? await chatGPTSignOutPath("/entrar") : "/entrar";
 
   return (
     <main className="public-credit">
@@ -29,7 +30,7 @@ export default async function SignIn() {
             <div className="public-actions">
               <a className="public-primary" href="/">Abrir meu painel</a>
               {accessMode ? (
-                <a className="public-secondary" href={chatGPTSignOutPath("/entrar")} target="_top">
+                <a className="public-secondary" href={signOutPath} target="_top">
                   Sair para trocar de conta
                 </a>
               ) : (
@@ -49,7 +50,7 @@ export default async function SignIn() {
                 : " Abra o aplicativo pelo ambiente de hospedagem que fornece sua identidade. O login do Cloudflare Access não está habilitado neste Worker."}
             </p>
             {accessMode ? (
-              <a className="public-primary" href={chatGPTSignOutPath("/entrar")} target="_top">
+              <a className="public-primary" href={signOutPath} target="_top">
                 Sair e entrar novamente
               </a>
             ) : (
