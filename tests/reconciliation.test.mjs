@@ -4,7 +4,7 @@ import {moduleUrl} from './load-module.mjs';
 const {reconcilePortfolio}=await import(await moduleUrl(new URL('../lib/reconciliation.ts',import.meta.url)));
 test('audit distinguishes confirmed integrity errors from uncertain historical unlinked payments',()=>{
  const data={clients:[{id:'c'}],loans:[{id:'l',clientId:'c',installments:[{amount:1000,paid:100,due:'2026-01-01'}]}],agreements:[],payments:[{id:'p',token:'t',loanId:'l',amount:100,date:'2026-01-02'},{id:'p',token:'t',loanId:null,amount:50,date:'2026-01-03'}]};
- const r=reconcilePortfolio(data);
+ const r=reconcilePortfolio(data,'2026-02-01');
  assert.ok(r.issues.some(x=>x.category==='Pagamentos duplicados'&&x.status==='confirmado'));
  assert.ok(r.issues.some(x=>x.category==='Histórico sem vínculo'&&x.status==='incerto'));
  assert.equal(r.overdue.length,1);assert.equal(r.overdue[0].amount,900);
