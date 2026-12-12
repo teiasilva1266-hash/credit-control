@@ -76,7 +76,7 @@ test("rejects partial installments instead of double-subtracting their capital",
 test("rejects non-contiguous paid installments", () => {
   const data = fixture();
   data.loans[0].installments[1].paid = 0;
-  data.loans[0].installments[2].paid = 100;
+  data.loans[0].installments[2].paid = 5000;
   assert.throws(() => planFinancialReconciliation(data, { id: "l1", rate: 8 }, reason), /parcialmente paga|fora de sequência/);
 });
 
@@ -113,4 +113,21 @@ test("rejects inconsistent installment composition and malformed dates", () => {
   const badDate = fixture();
   badDate.loans[0].installments[2].due = "2026-02-31";
   assert.throws(() => planFinancialReconciliation(badDate, { id: "l1", rate: 8 }, reason), /vencimento inválido/);
+});
+
+test("keeps the principal outstanding for an unpaid Só Juros contract", () => {
+  const data = fixture();
+  const loan = data.loans[0];
+  loan.mode = "Só Juros";
+  loan.installments = [
+    { id: "j1", number: 1, due: "2026-01-01", amount: 1000, capital: 0, interest: 1000, paid: 0 },
+    { id: "j2", number: 2, due: "2026-02-01", amount: 1000, capital: 0, interest: 1000, paid: 0 },
+  ];
+  loan.n = 2;
+  data.payments = [];
+  const plan = planFinancialReconciliation(data, { id: "l1", rate: 12 }, reason);
+  assert.equal(plan.after.installments.length, 2);
+  assert.equal(plan.after.installments[0].capital, 0);
+  assert.equal(plan.after.installments[0].interest, 1200);
+  assert.equal(plan.after.installments[0].amount, 1200);
 });
