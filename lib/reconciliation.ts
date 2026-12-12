@@ -1,0 +1,35 @@
+const dateOk=(v:any)=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!isNaN(Date.parse(v+'T12:00:00Z'))&&new Date(v+'T12:00:00Z').toISOString().slice(0,10)===v;
+function duplicates(rows:any[],key:string){
+ const seen=new Set<string>(),dupes=new Set<string>();
+ for(const row of rows){const value=row?.[key];if(value===undefined||value===null||value==='')continue;const k=String(value);if(seen.has(k))dupes.add(k);else seen.add(k);}
+ return [...dupes];
+}
+// Read-only audit. Historical payments without a contract link are uncertain, not auto-corrected.
+export function reconcilePortfolio(data:any,date:string){
+ const clients=data.clients||[],loans=data.loans||[],agreements=data.agreements||[],payments=(data.payments||[]).filter((p:any)=>!p.deleted);
+ const clientIds=new Set(clients.filter((c:any)=>!c.deleted).map((c:any)=>c.id));
+ const contracts=[...loans,...agreements].filter((x:any)=>!x.deleted);
+ const contractIds=new Set(contracts.map((x:any)=>x.id));
+ const issues:any[]=[];
+ const duplicateContractIds=duplicates(contracts,'id');
+ if(duplicateContractIds.length)issues.push({status:'confirmado',category:'Contratos duplicados',count:duplicateContractIds.length,description:'IDs de contrato repetidos entre empréstimos e acordos.'});
+ const installmentIds=contracts.flatMap((c:any)=>c.installments||[]);
+ const duplicateInstallmentIds=duplicates(installmentIds,'id');
+ if(duplicateInstallmentIds.length)issues.push({status:'confirmado',category:'Parcelas duplicadas',count:duplicateInstallmentIds.length,description:'IDs de parcela repetidos na carteira.'});
+ const missingClients=contracts.filter((x:any)=>!clientIds.has(x.clientId));
+ if(missingClients.length)issues.push({status:'confirmado',category:'Vínculo de cliente',count:missingClients.length,description:'Contratos sem cliente correspondente.'});
+ const duplicatePaymentIds=duplicates(payments,'id');
+ if(duplicatePaymentIds.length)issues.push({status:'confirmado',category:'Pagamentos duplicados',count:duplicatePaymentIds.length,description:'IDs de pagamento repetidos no histórico.'});
+ const duplicateTokens=duplicates(payments,'token');
+ if(duplicateTokens.length)issues.push({status:'confirmado',category:'Pagamentos duplicados',count:duplicateTokens.length,description:'Tokens de pagamento repetidos no histórico.'});
+ const invalidPayments=payments.filter((p:any)=>!Number.isSafeInteger(p.amount)||p.amount<0||!dateOk(p.date));
+ if(invalidPayments.length)issues.push({status:'confirmado',category:'Pagamento inválido',count:invalidPayments.length,description:'Valor ou data de recebimento inválidos.'});
+ const invalidInstallments=contracts.flatMap((c:any)=>c.installments||[]).filter((p:any)=>!Number.isSafeInteger(p.amount)||!Number.isSafeInteger(p.paid)||p.amount<0||p.paid<0||p.paid>p.amount);
+ if(invalidInstallments.length)issues.push({status:'confirmado',category:'Parcela inconsistente',count:invalidInstallments.length,description:'Parcelas com valor ou baixa fora dos limites.'});
+ const unlinked=payments.filter((p:any)=>!p.loanId||!contractIds.has(p.loanId));
+ if(unlinked.length)issues.push({status:'incerto',category:'Histórico sem vínculo',count:unlinked.length,description:'Recebimentos sem contrato atual correspondente. Conferir origem; nenhum registro foi alterado.'});
+ const overdue=contracts.flatMap((c:any)=> (c.installments||[]).filter((p:any)=>p.amount>p.paid&&dateOk(p.due)&&p.due<date).map((p:any)=>({contractId:c.id,clientId:c.clientId,due:p.due,amount:p.amount-p.paid,agreement:agreements.some((a:any)=>a.id===c.id)})));
+ const archivedClients=new Set(clients.filter((c:any)=>!c.deleted&&c.recoveryArchivedAt).map((c:any)=>c.id));
+ const operationalOverdue=overdue.filter((p:any)=>!archivedClients.has(p.clientId));
+ return {issues,counts:{clients:clients.filter((c:any)=>!c.deleted&&!c.recoveryArchivedAt).length,loans:loans.filter((l:any)=>!l.deleted&&!archivedClients.has(l.clientId)&&l.status!=='Quitado'&&l.status!=='Renegociado').length,agreements:agreements.filter((a:any)=>!a.deleted&&!archivedClients.has(a.clientId)&&a.status!=='Quitado').length,payments:payments.length,overdue:operationalOverdue.length},overdue};
+}

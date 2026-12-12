@@ -10,7 +10,10 @@ export function forecastRanges(months:ForecastMonth[]){
  }
  return ranges;
 }
+// Show every unpaid installment, not only the first one for each contract.
 export function nextDueRows(rows:any[]){
- const seen=new Set<string>();
- return [...rows].sort((a,b)=>a.due.localeCompare(b.due)||a.number-b.number).filter(p=>{if(seen.has(p.l.id))return false;seen.add(p.l.id);return true}).map(p=>({...p,finalDue:p.l.mode==='Só Juros'?'':p.l.installments.map((i:any)=>i.due).sort().at(-1)}));
+ return [...rows]
+  .filter(p=>p.amount>p.paid)
+  .sort((a,b)=>a.due.localeCompare(b.due)||a.number-b.number||String(a.l.id).localeCompare(String(b.l.id)))
+  .map(p=>({...p,finalDue:p.l.mode==='Só Juros'?'':p.l.installments.map((i:any)=>i.due).sort().at(-1)}));
 }
