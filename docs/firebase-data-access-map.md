@@ -50,8 +50,11 @@ Os caminhos são uma proposta técnica, não recursos já criados. O desenho fin
 2. Obter a configuração do app web Firebase para inicializar o SDK cliente. Nunca inserir service-account private key no repositório.
 3. Interfaces `AccountRepository`, `BackupRepository`, `IncidentRepository` e `TransferRepository` já foram definidas.
 4. Primeiro adaptador isolado criado em `lib/persistence/firestore-rest.ts`, com leitura, criação condicional, controle de versão por `updateTime` e isolamento por UID; testes simulados em `tests/firestore-rest.test.mjs`.
-5. Próxima etapa: fornecer ao servidor um provedor OAuth seguro (sem segredo no repositório), validar com projeto/emulador Firebase e implementar backups, incidentes e transferências.
-6. Só depois adaptar as rotas para usar as interfaces, sem tocar na branch `main`.
+5. Provedor OAuth administrativo server-only em `app/firebase-service-account.ts`; a chave fica exclusivamente em variável de ambiente protegida, nunca no repositório.
+6. Endpoint experimental somente leitura em `app/api/firebase/data/route.ts`. Ele valida Firebase ID token, consulta apenas `accounts/{uid}` no projeto Firebase, não cria documentos, não acessa D1 e não altera dados financeiros. Teste em `tests/firebase-data-route.test.mjs`.
+7. Próxima etapa: validar o endpoint experimental e executá-lo contra o projeto Firebase real com credenciais de servidor protegidas.
+8. Implementar backups, incidentes e transferências em adaptadores Firebase e testes específicos.
+9. Só depois adaptar as rotas financeiras existentes para usar as interfaces, sem tocar na branch `main`.
 
 ## Bloqueios não resolvidos
 
