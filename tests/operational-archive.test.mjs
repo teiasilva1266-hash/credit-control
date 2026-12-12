@@ -10,26 +10,23 @@ function setup(){
  return data;
 }
 
-test('archives a client with open debt without deleting contracts or payment history',()=>{
- const data=setup(),loan=data.loans[0];
- apply(data,{type:'payment',loanId:loan.id,installmentId:loan.installments[0].id,amount:1000,date:'2026-01-10',token:'client-archive-payment'});
- const before={loans:structuredClone(data.loans),payments:structuredClone(data.payments)};
- apply(data,{type:'archive',entity:'client',id:'c'});
- assert.equal(data.clients[0].deleted,true);
- assert.deepEqual(data.loans,before.loans);
- assert.deepEqual(data.payments,before.payments);
+test('does not archive a client with open debt; recovery archive is the reversible alternative',()=>{
+ const data=setup(),loan=data.loans[0],before=structuredClone(data);
+ assert.throws(()=>apply(data,{type:'archive',entity:'client',id:'c'}),/dívidas em aberto/);
+ assert.deepEqual(data,before);
+ apply(data,{type:'archiveRecoveryClient',clientId:'c',confirmation:'ARQUIVAR',reason:'Teste'});
+ assert.equal(data.clients[0].status,'Bloqueado');
+ assert.ok(data.clients[0].recoveryArchivedAt);
+ assert.equal(data.loans[0].id,loan.id);
  assert.ok(loanBalance(data.loans[0])>0);
 });
 
-test('archives an agreement with receipts without deleting the agreement or its payments',()=>{
+test('does not archive an agreement with receipts; its payment-to-contract link remains available',()=>{
  const data=setup(),loan=data.loans[0];
  apply(data,{type:'agreement',loanId:loan.id,amount:120000,n:4,start:'2026-02-10'});
- const agreement=data.agreements[0],previousStatus=loan.previousStatus;
+ const agreement=data.agreements[0];
  apply(data,{type:'payment',agreement:true,loanId:agreement.id,installmentId:agreement.installments[0].id,amount:1000,date:'2026-02-10',token:'agreement-archive-payment'});
- const payment=structuredClone(data.payments[0]);
- apply(data,{type:'archive',entity:'agreement',id:agreement.id});
- assert.equal(agreement.deleted,true);
- assert.deepEqual(data.payments[0],payment);
- assert.equal(loan.status,previousStatus);
- assert.equal(data.agreements.length,1);
+ const before=structuredClone(data);
+ assert.throws(()=>apply(data,{type:'archive',entity:'agreement',id:agreement.id}),/Acordo com pagamentos/);
+ assert.deepEqual(data,before);
 });
