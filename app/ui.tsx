@@ -2,7 +2,7 @@
 import {useState,useEffect,useRef} from 'react';
 import {History,LayoutDashboard,Users,HandCoins,CreditCard,Handshake,ChartNoAxesColumn,LogOut,Plus,FileText,TriangleAlert,Wallet,TrendingUp,ArrowUpRight,ChevronRight,Search,Pencil,Archive,Sparkles,ShieldCheck,Trash2,Moon,Sun,Download,X,Phone,MapPin,MessageCircle,CheckCircle,ClipboardCheck,Gauge} from 'lucide-react';
 import {today,schedule,loanBalance,nextDate} from '../lib/credit';
-import {operationalPortfolio,isRecoveryClient,recoveryContracts} from '../lib/recovery-portfolio';
+import {operationalPortfolio,isRecoveryClient} from '../lib/recovery-portfolio';
 import {GuerrilhaPanel,ReconciliationPanel} from './management-panels';
 import {creditForecast} from '../lib/forecast';
 import {uniquePayments} from '../lib/payments';
@@ -45,7 +45,7 @@ export default function App({name}:{name:string}){
  useEffect(()=>{document.documentElement.dataset.theme=dark?'dark':'light';try{localStorage.setItem('cc-theme',dark?'dark':'light')}catch{}},[dark]);
  useEffect(()=>{const fn=(e:KeyboardEvent)=>{if(e.key==='Escape'&&!busy)setModal(null)};window.addEventListener('keydown',fn);return()=>window.removeEventListener('keydown',fn)},[busy]);
  async function save(a:any){if(saving.current)return;saving.current=true;setBusy(true);setError('');try{const j=await saveAccount(fetch,a,version);acceptData(j);setModal(a.type==='payment'?{type:'receipt',paymentId:j.data.payments.find((p:any)=>p.token===a.token)?.id}:null);setNotice(j.recoveredWrite?'O envio foi interrompido, mas a consulta confirmou que o registro foi salvo.':'Registro salvo com sucesso.');}catch(e:any){if(e.latest)acceptData(e.latest);setError(e.message||'Não foi possível confirmar a operação. Confira os dados antes de tentar novamente.');}finally{saving.current=false;setBusy(false)}}
- const operational=operationalPortfolio(data),recoveryClients=data.clients.filter((c:any)=>!c.deleted&&isRecoveryClient(c)),recoveryItems=[...data.loans.map((l:any)=>({l,isAgreement:false})),...(data.agreements||[]).map((l:any)=>({l,isAgreement:true}))].filter((x:any)=>!x.l.deleted&&(isRecoveryClient(client(x.l.clientId))||Boolean(x.l.recoveryArchivedAt)));
+ const operational=operationalPortfolio(data),recoveryClients=data.clients.filter((c:any)=>!c.deleted&&isRecoveryClient(c)),recoveryItems=[...data.loans.map((l:any)=>({l,isAgreement:false})),...(data.agreements||[]).map((l:any)=>({l,isAgreement:true}))].filter((x:any)=>!x.l.deleted&&(isRecoveryClient(data.clients.find((c:any)=>c.id===x.l.clientId))||Boolean(x.l.recoveryArchivedAt)));
  const clients=data.clients.filter((c:any)=>!c.deleted&&!isRecoveryClient(c)).sort((a:any,b:any)=>compareNames(a.name,b.name)),loans=operational.loans.filter((l:any)=>!l.deleted),agreements=operational.agreements.filter((l:any)=>!l.deleted),all=[...loans,...agreements];
  const client=(id:string)=>data.clients.find((c:any)=>c.id===id),match=(s:string)=>s.toLocaleLowerCase().includes(q.toLocaleLowerCase());
  const balance=(l:any)=>loanBalance(l),active=loans.filter((l:any)=>balance(l)>0),quit=loans.filter((l:any)=>l.status==='Quitado'||(!l.status&&balance(l)===0));
