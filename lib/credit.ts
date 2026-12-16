@@ -74,6 +74,26 @@ export function apply(data:any,a:any){data.agreements??=[];data.audit??=[];const
  if(a.action==='settle'){if(val!==loanBalance(l))throw Error('Valor de quitação mudou. Atualize os dados.');for(const p of l.installments){touched.push({id:p.id,paid:p.paid});p.paid=p.amount;}l.status='Quitado';if(l.mode==='Só Juros')l.capitalSettled=true;type='Quitação';
  }else{const p=l.installments.find((x:any)=>x.id===a.installmentId);if(!p||p.amount<=p.paid)throw Error('Selecione uma parcela com saldo em aberto.');const installmentBalance=p.amount-p.paid,applied=Math.min(val,installmentBalance),extra=val-applied;const currentIndex=l.installments.indexOf(p);const future=l.installments.slice(currentIndex+1);if(extra){if(l.mode!=='Só Juros'&&!future.length)throw Error('Não há parcelas futuras para receber a amortização do excedente.');amortizeFuture(l,future,extra,p);}touched.push({id:p.id,paid:p.paid});interestAmount=(a.agreement||l.mode==='Só Juros')?applied:Math.min(applied,Math.max(0,(p.interest||0)-p.paid));p.paid+=applied;if(l.mode==='Só Juros'){type='Juros';if(l.principal===0){l.status='Quitado';l.capitalSettled=true;}else if(p.paid===p.amount&&!future.length){l.installments.push({...schedule(l.principal,l.rate,1,nextDate(p.due,1,l.period),l.period,l.system,'Só Juros')[0],number:p.number+1});}}else if(l.installments.every((x:any)=>x.paid===x.amount))l.status='Quitado';if(extra)principalAmortized=extra;}
  data.payments.unshift({id:id(),loanId:l.id,clientId:l.clientId,agreement:!!a.agreement,installmentId:a.installmentId||null,amount:val+lateFee,...(lateFee?{baseAmount:val,lateFee}:{}),...(interestAmount!==undefined?{interestAmount}:{}),...(principalAmortized?{principalAmortized}:{}),type,date:a.date||today(),notes:text(a.notes,1000),token:a.token,touched,paymentMethod,undo:{before:previous,after:{status:l.status,capitalSettled:l.capitalSettled,installments:structuredClone(l.installments)}}});
+ }else if(a.type==='archiveRecoveryLoan'||a.type==='restoreRecoveryLoan'){
+ const list=a.entity==='agreement'?data.agreements:data.loans;
+ const l=list.find((x:any)=>x.id===a.loanId&&!x.deleted);
+ if(!l)throw Error('Empréstimo ou acordo não encontrado.');
+ const c=data.clients.find((x:any)=>x.id===l.clientId&&!x.deleted);
+ if(!c||c.recoveryArchivedAt)throw Error('Cliente já está na carteira de recuperação.');
+ if(a.type==='archiveRecoveryLoan'){
+  if(l.recoveryArchivedAt)return data;
+  if(a.confirmation!=='ARQUIVAR')throw Error('Confirme o envio digitando ARQUIVAR.');
+  l.recoveryArchivedAt=new Date().toISOString();
+  l.recoveryPreviousStatus=l.status;
+  l.recoveryReason=text(a.reason,1000);
+ }else{
+  if(!l.recoveryArchivedAt)return data;
+  if(a.confirmation!=='RESTAURAR')throw Error('Confirme a restauração digitando RESTAURAR.');
+  delete l.recoveryArchivedAt;delete l.recoveryReason;
+  if(l.recoveryPreviousStatus){l.status=l.recoveryPreviousStatus;delete l.recoveryPreviousStatus;}
+ }
+ data.audit.push({id:id(),type:a.type,clientId:c.id,loanId:l.id,entity:a.entity,date:new Date().toISOString()});
+ return data;
  }else if(a.type==='archiveRecoveryClient'||a.type==='restoreRecoveryClient'){
  const c=data.clients.find((x:any)=>x.id===a.clientId&&!x.deleted);
  if(!c)throw Error('Cliente não encontrado.');
