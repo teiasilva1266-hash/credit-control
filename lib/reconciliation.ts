@@ -26,6 +26,12 @@ export function reconcilePortfolio(data:any,date:string){
  if(invalidPayments.length)issues.push({status:'confirmado',category:'Pagamento inválido',count:invalidPayments.length,description:'Valor ou data de recebimento inválidos.'});
  const invalidInstallments=contracts.flatMap((c:any)=>c.installments||[]).filter((p:any)=>!Number.isSafeInteger(p.amount)||!Number.isSafeInteger(p.paid)||p.amount<0||p.paid<0||p.paid>p.amount);
  if(invalidInstallments.length)issues.push({status:'confirmado',category:'Parcela inconsistente',count:invalidInstallments.length,description:'Parcelas com valor ou baixa fora dos limites.'});
+ const invalidDueDates=contracts.flatMap((c:any)=>(c.installments||[]).filter((p:any)=>!dateOk(p.due)));
+ if(invalidDueDates.length)issues.push({status:'confirmado',category:'Vencimento inválido',count:invalidDueDates.length,description:'Parcelas com data de vencimento ausente ou inválida.'});
+ const paymentClientMismatch=payments.filter((p:any)=>{const contract=contracts.find((x:any)=>x.id===p.loanId);return contract&&p.clientId&&contract.clientId!==p.clientId;});
+ if(paymentClientMismatch.length)issues.push({status:'confirmado',category:'Vínculo de recebimento',count:paymentClientMismatch.length,description:'Recebimentos associados a um cliente diferente do titular do contrato.'});
+ const invalidPrincipals=contracts.filter((x:any)=>x.principal!==undefined&&(!Number.isSafeInteger(x.principal)||x.principal<0));
+ if(invalidPrincipals.length)issues.push({status:'confirmado',category:'Capital inconsistente',count:invalidPrincipals.length,description:'Contratos com capital negativo ou valor não inteiro em centavos.'});
  const unlinked=payments.filter((p:any)=>!p.loanId||!contractIds.has(p.loanId));
  if(unlinked.length)issues.push({status:'incerto',category:'Histórico sem vínculo',count:unlinked.length,description:'Recebimentos sem contrato atual correspondente. Conferir origem; nenhum registro foi alterado.'});
  const overdue=contracts.flatMap((c:any)=> (c.installments||[]).filter((p:any)=>p.amount>p.paid&&dateOk(p.due)&&p.due<date).map((p:any)=>({contractId:c.id,clientId:c.clientId,due:p.due,amount:p.amount-p.paid,agreement:agreements.some((a:any)=>a.id===c.id)})));
