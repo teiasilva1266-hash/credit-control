@@ -22,3 +22,12 @@ test('audit detects duplicate contract and installment identifiers',()=>{
  assert.ok(r.issues.some(x=>x.category==='Contratos duplicados'));
  assert.ok(r.issues.some(x=>x.category==='Parcelas duplicadas'));
 });
+
+test('audit detects invalid due dates, mismatched receipt ownership and invalid capital without mutating data',()=>{
+ const data={clients:[{id:'c'},{id:'other'}],loans:[{id:'l',clientId:'c',principal:-10,installments:[{id:'i',amount:100,paid:0,due:'data-invalida'}]}],agreements:[],payments:[{id:'p',loanId:'l',clientId:'other',amount:50,date:'2026-01-02'}]};
+ const before=JSON.stringify(data),r=reconcilePortfolio(data,'2026-02-01');
+ assert.ok(r.issues.some(x=>x.category==='Vencimento inválido'&&x.status==='confirmado'));
+ assert.ok(r.issues.some(x=>x.category==='Vínculo de recebimento'&&x.status==='confirmado'));
+ assert.ok(r.issues.some(x=>x.category==='Capital inconsistente'&&x.status==='confirmado'));
+ assert.equal(JSON.stringify(data),before);
+});
