@@ -69,14 +69,15 @@ const legacyHeaders = () => ({
 });
 
 
-test('sign-out uses Cloudflare Access only when that auth mode is explicitly enabled', () => {
+test('sign-out uses Cloudflare Access only when that auth mode is explicitly enabled', async () => {
   configureEnv({ CREDIT_CONTROL_AUTH_MODE: 'chatgpt-legacy' });
   assert.equal(isCloudflareAccessMode(), false);
-  assert.equal(chatGPTSignOutPath('/entrar'), '/entrar');
+  assert.equal(await chatGPTSignOutPath('/entrar'), '/entrar');
 
   configureEnv(accessMode);
+  setHeaders({ host: 'credit-control-test.example.com' });
   assert.equal(isCloudflareAccessMode(), true);
-  assert.equal(chatGPTSignOutPath('/entrar'), '/cdn-cgi/access/logout?returnTo=%2Fentrar');
+  assert.equal(await chatGPTSignOutPath('/entrar'), issuer + '/cdn-cgi/access/logout?returnTo=' + encodeURIComponent('https://credit-control-test.example.com/entrar'));
 });
 
 test('valid Access JWT preserves cloudflare-access:<sub> identity', async () => {
