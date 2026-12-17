@@ -10,7 +10,7 @@ export function schedule(principal:number,rate:number,n:number,start:string,peri
  const r=rate/100;let balance=principal;const total=Math.round(principal*(1+r*n));const price=r?Math.round(principal*r/(1-Math.pow(1+r,-n))):Math.floor(principal/n);
  return Array.from({length:n},(_,i)=>{let interest=0,capital=0;if(mode==='Só Juros'){interest=Math.round(principal*r)}else if(system==='Simples'){capital=Math.floor(principal/n)+(i<principal%n?1:0);const allInterest=total-principal;interest=Math.floor(allInterest/n)+(i<allInterest%n?1:0);}else {interest=Math.round(balance*r);capital=system==='SAC'?Math.floor(principal/n)+(i<principal%n?1:0):i===n-1?balance:Math.min(balance,price-interest);if(capital<0)throw Error('Configuração inválida.');balance-=capital;}return {id:crypto.randomUUID(),number:i+1,due:nextDate(start,i,period),amount:capital+interest,capital,interest,paid:0};});
 }
-export const loanBalance=(l:any)=>l.status==='Renegociado'||(l.status==='Quitado'&&(l.mode!=='Só Juros'||l.capitalSettled===true))?0:l.mode==='Só Juros'?l.principal+l.installments.reduce((a:number,p:any)=>a+p.amount-p.paid,0):l.installments.reduce((a:number,p:any)=>a+p.amount-p.paid,0);
+export const loanBalance=(l:any)=>l.status==='Renegociado'||l.status==='Quitado'?0:l.mode==='Só Juros'?l.principal+l.installments.reduce((a:number,p:any)=>a+p.amount-p.paid,0):l.installments.reduce((a:number,p:any)=>a+p.amount-p.paid,0);
 function amortizeFuture(l:any,future:any[],extra:number,current:any){
  if(!extra)return;
  if(future.some((p:any)=>p.paid>0))throw Error('Há pagamentos registrados em parcelas futuras. Faça a conferência antes de amortizar o excedente.');
