@@ -26,6 +26,7 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: "307e5bbabe66367e68c7663bce19c92c"
       D1_DATABASE_NAME: "credit-control-test-db"
       D1_DATABASE_ID: "0073142d-8fb4-4088-8051-4b9aea2ea5f9"
+      CONFIRM_DATABASE_ID: ${{ inputs.confirm_database_id }}
     steps:
       - name: Validar confirmações e segredos
         shell: bash
@@ -34,7 +35,7 @@ jobs:
           test -n "${CLOUDFLARE_API_TOKEN:-}" || { echo "Secret CLOUDFLARE_API_TOKEN ausente."; exit 1; }
           test -n "${BACKUP_PASSPHRASE:-}" || { echo "Secret CREDIT_CONTROL_BACKUP_PASSPHRASE ausente."; exit 1; }
           test "${#BACKUP_PASSPHRASE}" -ge 32 || { echo "A senha de backup precisa ter pelo menos 32 caracteres."; exit 1; }
-          test "${{ inputs.confirm_database_id }}" = "$D1_DATABASE_ID" || { echo "UUID confirmado não corresponde ao D1 da carteira; exportação cancelada."; exit 1; }
+          test "$CONFIRM_DATABASE_ID" = "$D1_DATABASE_ID" || { echo "UUID confirmado não corresponde ao D1 da carteira; exportação cancelada."; exit 1; }
           echo "::add-mask::$BACKUP_PASSPHRASE"
 
       - name: Instalar Wrangler
