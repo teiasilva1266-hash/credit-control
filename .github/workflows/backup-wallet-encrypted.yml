@@ -1,0 +1,90 @@
+name: Backup protegido da carteira D1
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_database_id:
+        description: "Confirme o UUID do D1 da carteira de teste"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: credit-control-secure-d1-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    if: github.ref == 'refs/heads/ops/secure-d1-backup-20261218'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      BACKUP_PASSPHRASE: ${{ secrets.CREDIT_CONTROL_BACKUP_PASSPHRASE }}
+      CLOUDFLARE_ACCOUNT_ID: "307e5bbabe66367e68c7663bce19c92c"
+      D1_DATABASE_NAME: "credit-control-test-db"
+      D1_DATABASE_ID: "0073142d-8fb4-4088-8051-4b9aea2ea5f9"
+    steps:
+      - name: Validar confirmações e segredos
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "${CLOUDFLARE_API_TOKEN:-}" || { echo "Secret CLOUDFLARE_API_TOKEN ausente."; exit 1; }
+          test -n "${BACKUP_PASSPHRASE:-}" || { echo "Secret CREDIT_CONTROL_BACKUP_PASSPHRASE ausente."; exit 1; }
+          test "${#BACKUP_PASSPHRASE}" -ge 32 || { echo "A senha de backup precisa ter pelo menos 32 caracteres."; exit 1; }
+          test "${{ inputs.confirm_database_id }}" = "$D1_DATABASE_ID" || { echo "UUID confirmado não corresponde ao D1 da carteira; exportação cancelada."; exit 1; }
+          echo "::add-mask::$BACKUP_PASSPHRASE"
+
+      - name: Instalar Wrangler
+        run: npm install --global wrangler@4.92.0
+
+      - name: Conferir identidade exata do banco
+        shell: bash
+        run: |
+          set -euo pipefail
+          wrangler d1 list --json > d1-list.json
+          jq -e --arg id "$D1_DATABASE_ID" --arg name "$D1_DATABASE_NAME" '[.[] | select(.uuid == $id and .name == $name)] | length == 1' d1-list.json >/dev/null
+          echo "Banco confirmado: $D1_DATABASE_NAME ($D1_DATABASE_ID)."
+
+      - name: Exportar e validar o SQL
+        shell: bash
+        run: |
+          set -euo pipefail
+          wrangler d1 export "$D1_DATABASE_NAME" --remote --output=credit-control-wallet.sql --skip-confirmation
+          test -s credit-control-wallet.sql
+          grep -q 'credit_accounts' credit-control-wallet.sql
+          SQL_BYTES="$(wc -c < credit-control-wallet.sql | tr -d ' ')"
+          test "$SQL_BYTES" -gt 100000
+          SQL_SHA="$(sha256sum credit-control-wallet.sql | awk '{print $1}')"
+          {
+            echo "database_name=$D1_DATABASE_NAME"
+            echo "database_id=$D1_DATABASE_ID"
+            echo "account_id=$CLOUDFLARE_ACCOUNT_ID"
+            echo "exported_at_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "sql_bytes=$SQL_BYTES"
+            echo "sql_sha256=$SQL_SHA"
+          } > backup-manifest.txt
+          echo "Exportação SQL criada e validada por tamanho, tabela principal e SHA-256."
+
+      - name: Criptografar backup antes de armazenar
+        shell: bash
+        run: |
+          set -euo pipefail
+          gpg --batch --yes --pinentry-mode loopback --passphrase "$BACKUP_PASSPHRASE" --symmetric --cipher-algo AES256 --output credit-control-wallet.sql.gpg credit-control-wallet.sql
+          test -s credit-control-wallet.sql.gpg
+          gpg --batch --yes --pinentry-mode loopback --passphrase "$BACKUP_PASSPHRASE" --decrypt --output verify-wallet.sql credit-control-wallet.sql.gpg
+          cmp --silent credit-control-wallet.sql verify-wallet.sql
+          rm -f credit-control-wallet.sql verify-wallet.sql d1-list.json
+          echo "Backup criptografado e verificado por descriptografia de teste."
+
+      - name: Publicar artefato criptografado
+        uses: actions/upload-artifact@v4
+        with:
+          name: credit-control-wallet-backup-encrypted
+          path: |
+            credit-control-wallet.sql.gpg
+            backup-manifest.txt
+          if-no-files-found: error
+          retention-days: 7
