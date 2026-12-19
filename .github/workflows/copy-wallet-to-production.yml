@@ -105,15 +105,15 @@ jobs:
                       raise SystemExit("Metadados de backup inconsistentes.")
                   if hashlib.sha256(raw.encode()).hexdigest() != x["checksum"]:
                       raise SystemExit("Checksum de backup interno inválido.")
-                  out.write(json.dumps([x[k] for k in cols], ensure_ascii=False, separators=(",",":"))+"\\n")
+                  out.write(json.dumps([x[k] for k in cols], ensure_ascii=False, separators=(",",":"))+"\n")
           account_cols=["owner","data","version","backup_owner","transfer_id"]
           pathlib.Path("import-data/account-row.json").write_text(json.dumps([a[k] for k in account_cols], ensure_ascii=False, separators=(",",":")))
           pathlib.Path("wallet-copy-manifest.txt").write_text(
-              "source=credit-control-test-db\\ntarget=credit-control-db\\n"+
-              f"version={a['version']}\\n"+
-              "".join(f"{k}={v}\\n" for k,v in counts.items())+
-              f"internal_backups={len(backups)}\\n"+
-              f"account_json_sha256={hashlib.sha256(a['data'].encode()).hexdigest()}\\n"
+              "source=credit-control-test-db\ntarget=credit-control-db\n"+
+              f"version={a['version']}\n"+
+              "".join(f"{k}={v}\n" for k,v in counts.items())+
+              f"internal_backups={len(backups)}\n"+
+              f"account_json_sha256={hashlib.sha256(a['data'].encode()).hexdigest()}\n"
           )
           print("Origem validada:", counts, "versão", a["version"], "backups", len(backups))
           PY
