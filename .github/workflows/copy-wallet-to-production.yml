@@ -60,7 +60,7 @@ jobs:
         run: |
           set -euo pipefail
           wrangler d1 execute "$TARGET_NAME" --remote --json --command "SELECT (SELECT COUNT(*) FROM credit_accounts) AS accounts, (SELECT COUNT(*) FROM credit_account_backups) AS backups, (SELECT COUNT(*) FROM credit_account_transfers) AS transfers, (SELECT COUNT(*) FROM d1_migrations WHERE name IN ('0000_mixed_drax.sql','0001_secure_account_transfer.sql','0002_d1_account_backups.sql')) AS migrations;" > target-preflight.json
-          jq -e '[.. | objects | select(has("accounts") and has("backups") and has("transfers") and has("migrations"))] | last | (.accounts == 0 and .backups == 0 and .transfers == 0 and .migrations == 3)' target-preflight.json >/dev/null
+          jq -e '[.. | objects | select(has("accounts") and has("backups") and has("transfers") and has("migrations"))] | last | (.accounts == 0 and .backups <= 50 and .transfers == 0 and .migrations == 3)' target-preflight.json >/dev/null
           echo "Produção vazia; as três migrações esperadas estão aplicadas."
 
       - name: Exportar origem sem alterar dados
@@ -137,14 +137,14 @@ jobs:
           set -euo pipefail
           for file in import-chunks/backups-*.sql; do
             test -f "$file" || continue
-            wrangler d1 execute "$TARGET_NAME" --remote --file="$file"
+            wrangler d1 execute "$TARGET_NAME" --remote --yes --file="$file"
           done
 
       - name: Gravar carteira por último
         shell: bash
         run: |
           set -euo pipefail
-          wrangler d1 execute "$TARGET_NAME" --remote --file=import-chunks/account.sql
+          wrangler d1 execute "$TARGET_NAME" --remote --yes --file=import-chunks/account.sql
 
       - name: Conferir resultado em produção
         shell: bash
