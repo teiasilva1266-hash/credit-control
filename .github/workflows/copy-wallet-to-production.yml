@@ -71,13 +71,13 @@ jobs:
           test -s source-wallet.sql
           test "$(wc -c < source-wallet.sql)" -gt 100000
 
-      - name: Validar carteira e preparar inserções idempotentes
+      - name: Validar carteira e preparar parâmetros
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p import-chunks
+          mkdir -p import-data
           python3 - <<'PY'
-          import sqlite3, json, hashlib, pathlib, re, sys
+          import sqlite3, json, hashlib, pathlib
           dump = pathlib.Path("source-wallet.sql").read_text()
           db = sqlite3.connect(":memory:")
           db.executescript(dump)
@@ -96,56 +96,62 @@ jobs:
           backups = db.execute("SELECT owner,id,created,version,reason,checksum,valid,clients,loans,agreements,payments,payload FROM credit_account_backups ORDER BY id").fetchall()
           if len(backups) != 50 or any(x["valid"] != 1 for x in backups):
               raise SystemExit("O conjunto de backups internos não corresponde ao esperado.")
-          for x in backups:
-              p = json.loads(x["payload"])
-              raw = p.get("raw")
-              if p.get("owner") != x["owner"] or p.get("checksum") != x["checksum"] or not isinstance(raw,str):
-                  raise SystemExit("Metadados de backup inconsistentes.")
-              if hashlib.sha256(raw.encode()).hexdigest() != x["checksum"]:
-                  raise SystemExit("Checksum de backup interno inválido.")
-          def q(v):
-              if v is None: return "NULL"
-              if isinstance(v, (int,float)): return str(v)
-              return "'" + str(v).replace("'","''") + "'"
-          columns = ["owner","id","created","version","reason","checksum","valid","clients","loans","agreements","payments","payload"]
-          statements=[]
-          for x in backups:
-              vals=[x[c] for c in columns]
-              statements.append("INSERT OR IGNORE INTO credit_account_backups ("+",".join(columns)+") VALUES ("+",".join(q(v) for v in vals)+");\n")
-          chunk=[]; size=0; idx=0
-          for stmt in statements:
-              if chunk and size+len(stmt.encode()) > 350000:
-                  pathlib.Path(f"import-chunks/backups-{idx:03d}.sql").write_text("".join(chunk)); idx+=1; chunk=[]; size=0
-              chunk.append(stmt); size+=len(stmt.encode())
-          if chunk: pathlib.Path(f"import-chunks/backups-{idx:03d}.sql").write_text("".join(chunk))
+          cols = ["owner","id","created","version","reason","checksum","valid","clients","loans","agreements","payments","payload"]
+          with pathlib.Path("import-data/backups.jsonl").open("w") as out:
+              for x in backups:
+                  p = json.loads(x["payload"])
+                  raw = p.get("raw")
+                  if p.get("owner") != x["owner"] or p.get("checksum") != x["checksum"] or not isinstance(raw,str):
+                      raise SystemExit("Metadados de backup inconsistentes.")
+                  if hashlib.sha256(raw.encode()).hexdigest() != x["checksum"]:
+                      raise SystemExit("Checksum de backup interno inválido.")
+                  out.write(json.dumps([x[k] for k in cols], ensure_ascii=False, separators=(",",":"))+"\\n")
           account_cols=["owner","data","version","backup_owner","transfer_id"]
-          account_sql="INSERT INTO credit_accounts ("+",".join(account_cols)+") SELECT "+",".join(q(a[c]) for c in account_cols)+" WHERE NOT EXISTS (SELECT 1 FROM credit_accounts);\n"
-          pathlib.Path("import-chunks/account.sql").write_text(account_sql)
+          pathlib.Path("import-data/account-row.json").write_text(json.dumps([a[k] for k in account_cols], ensure_ascii=False, separators=(",",":")))
           pathlib.Path("wallet-copy-manifest.txt").write_text(
-              "source=credit-control-test-db\ntarget=credit-control-db\n"+
-              f"version={a['version']}\n"+
-              "".join(f"{k}={v}\n" for k,v in counts.items())+
-              f"internal_backups={len(backups)}\n"+
-              f"account_json_sha256={hashlib.sha256(a['data'].encode()).hexdigest()}\n"
+              "source=credit-control-test-db\\ntarget=credit-control-db\\n"+
+              f"version={a['version']}\\n"+
+              "".join(f"{k}={v}\\n" for k,v in counts.items())+
+              f"internal_backups={len(backups)}\\n"+
+              f"account_json_sha256={hashlib.sha256(a['data'].encode()).hexdigest()}\\n"
           )
           print("Origem validada:", counts, "versão", a["version"], "backups", len(backups))
           PY
 
-      - name: Copiar backups internos para produção
+      - name: Copiar backups internos com parâmetros vinculados
         shell: bash
         run: |
           set -euo pipefail
-          for file in import-chunks/backups-*.sql; do
-            test -f "$file" || continue
-            wrangler d1 execute "$TARGET_NAME" --remote --yes --file="$file"
-          done
+          endpoint="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database/$TARGET_ID/query"
+          while IFS= read -r row; do
+            jq -n --argjson row "$row" '{
+              sql: "INSERT OR IGNORE INTO credit_account_backups (owner,id,created,version,reason,checksum,valid,clients,loans,agreements,payments,payload) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+              params: $row
+            }' > import-data/request.json
+            response="$(curl --silent --show-error --fail-with-body -X POST "$endpoint" \
+              -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+              -H "Content-Type: application/json" \
+              --data-binary @import-data/request.json)"
+            echo "$response" | jq -e '.success == true' >/dev/null
+          done < import-data/backups.jsonl
+          echo "Backups internos enviados com parâmetros vinculados."
 
-      - name: Gravar carteira por último
+      - name: Gravar carteira por último com parâmetro vinculado
         shell: bash
         run: |
           set -euo pipefail
-          wrangler d1 execute "$TARGET_NAME" --remote --yes --file=import-chunks/account.sql
-
+          endpoint="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database/$TARGET_ID/query"
+          jq -n --slurpfile row import-data/account-row.json '{
+            sql: "INSERT INTO credit_accounts (owner,data,version,backup_owner,transfer_id) SELECT ?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM credit_accounts)",
+            params: $row[0]
+          }' > import-data/account-request.json
+          response="$(curl --silent --show-error --fail-with-body -X POST "$endpoint" \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data-binary @import-data/account-request.json)"
+          echo "$response" | jq -e '.success == true' >/dev/null
+          echo "Carteira principal enviada."
+ 
       - name: Conferir resultado em produção
         shell: bash
         run: |
