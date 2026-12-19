@@ -1,0 +1,165 @@
+name: Copiar carteira de teste para produção com segurança
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_source_database_id:
+        description: "UUID do banco de teste (origem)"
+        required: true
+        type: string
+      confirm_target_database_id:
+        description: "UUID do banco de produção (destino)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: credit-control-wallet-production-copy
+  cancel-in-progress: false
+
+jobs:
+  copy-wallet:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: "307e5bbabe66367e68c7663bce19c92c"
+      SOURCE_NAME: "credit-control-test-db"
+      SOURCE_ID: "0073142d-8fb4-4088-8051-4b9aea2ea5f9"
+      TARGET_NAME: "credit-control-db"
+      TARGET_ID: "bc9eb927-0c84-4592-b604-8256274872f9"
+      CONFIRM_SOURCE_ID: ${{ inputs.confirm_source_database_id }}
+      CONFIRM_TARGET_ID: ${{ inputs.confirm_target_database_id }}
+
+    steps:
+      - name: Validar confirmações e token
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "${CLOUDFLARE_API_TOKEN:-}" || { echo "Secret CLOUDFLARE_API_TOKEN ausente."; exit 1; }
+          test "$CONFIRM_SOURCE_ID" = "$SOURCE_ID" || { echo "UUID da origem não confere. Cópia cancelada."; exit 1; }
+          test "$CONFIRM_TARGET_ID" = "$TARGET_ID" || { echo "UUID do destino não confere. Cópia cancelada."; exit 1; }
+
+      - name: Instalar Wrangler
+        run: npm install --global wrangler@4.92.0
+
+      - name: Conferir identidade dos dois bancos
+        shell: bash
+        run: |
+          set -euo pipefail
+          wrangler d1 list --json > d1-list.json
+          jq -e --arg id "$SOURCE_ID" --arg name "$SOURCE_NAME" '[.[] | select(.uuid == $id and .name == $name)] | length == 1' d1-list.json >/dev/null
+          jq -e --arg id "$TARGET_ID" --arg name "$TARGET_NAME" '[.[] | select(.uuid == $id and .name == $name)] | length == 1' d1-list.json >/dev/null
+          echo "Identidade da origem e do destino conferidas."
+
+      - name: Confirmar que produção está vazia e com migrações corretas
+        shell: bash
+        run: |
+          set -euo pipefail
+          wrangler d1 execute "$TARGET_NAME" --remote --json --command "SELECT (SELECT COUNT(*) FROM credit_accounts) AS accounts, (SELECT COUNT(*) FROM credit_account_backups) AS backups, (SELECT COUNT(*) FROM credit_account_transfers) AS transfers, (SELECT COUNT(*) FROM d1_migrations WHERE name IN ('0000_mixed_drax.sql','0001_secure_account_transfer.sql','0002_d1_account_backups.sql')) AS migrations;" > target-preflight.json
+          jq -e '[.. | objects | select(has("accounts") and has("backups") and has("transfers") and has("migrations"))] | last | (.accounts == 0 and .backups <= 50 and .transfers == 0 and .migrations == 3)' target-preflight.json >/dev/null
+          echo "Produção vazia; as três migrações esperadas estão aplicadas."
+
+      - name: Exportar origem sem alterar dados
+        shell: bash
+        run: |
+          set -euo pipefail
+          wrangler d1 export "$SOURCE_NAME" --remote --output=source-wallet.sql --skip-confirmation
+          test -s source-wallet.sql
+          test "$(wc -c < source-wallet.sql)" -gt 100000
+
+      - name: Validar carteira e preparar inserções idempotentes
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p import-chunks
+          python3 - <<'PY'
+          import sqlite3, json, hashlib, pathlib, re, sys
+          dump = pathlib.Path("source-wallet.sql").read_text()
+          db = sqlite3.connect(":memory:")
+          db.executescript(dump)
+          db.row_factory = sqlite3.Row
+          accounts = db.execute("SELECT owner,data,version,backup_owner,transfer_id FROM credit_accounts").fetchall()
+          if len(accounts) != 1:
+              raise SystemExit("Origem não contém exatamente uma carteira. Cópia cancelada.")
+          a = accounts[0]
+          data = json.loads(a["data"])
+          required = ("clients","loans","agreements","payments","audit","migrations")
+          if any(not isinstance(data.get(k), list) for k in required):
+              raise SystemExit("Estrutura JSON da carteira inválida. Cópia cancelada.")
+          counts = {k:len(data[k]) for k in ("clients","loans","agreements","payments","audit")}
+          if counts != {"clients":78,"loans":107,"agreements":27,"payments":376,"audit":224}:
+              raise SystemExit("Contagens da carteira mudaram desde a conferência. Reavalie antes de copiar.")
+          backups = db.execute("SELECT owner,id,created,version,reason,checksum,valid,clients,loans,agreements,payments,payload FROM credit_account_backups ORDER BY id").fetchall()
+          if len(backups) != 50 or any(x["valid"] != 1 for x in backups):
+              raise SystemExit("O conjunto de backups internos não corresponde ao esperado.")
+          for x in backups:
+              p = json.loads(x["payload"])
+              raw = p.get("raw")
+              if p.get("owner") != x["owner"] or p.get("checksum") != x["checksum"] or not isinstance(raw,str):
+                  raise SystemExit("Metadados de backup inconsistentes.")
+              if hashlib.sha256(raw.encode()).hexdigest() != x["checksum"]:
+                  raise SystemExit("Checksum de backup interno inválido.")
+          def q(v):
+              if v is None: return "NULL"
+              if isinstance(v, (int,float)): return str(v)
+              return "'" + str(v).replace("'","''") + "'"
+          columns = ["owner","id","created","version","reason","checksum","valid","clients","loans","agreements","payments","payload"]
+          statements=[]
+          for x in backups:
+              vals=[x[c] for c in columns]
+              statements.append("INSERT OR IGNORE INTO credit_account_backups ("+",".join(columns)+") VALUES ("+",".join(q(v) for v in vals)+");\n")
+          chunk=[]; size=0; idx=0
+          for stmt in statements:
+              if chunk and size+len(stmt.encode()) > 350000:
+                  pathlib.Path(f"import-chunks/backups-{idx:03d}.sql").write_text("".join(chunk)); idx+=1; chunk=[]; size=0
+              chunk.append(stmt); size+=len(stmt.encode())
+          if chunk: pathlib.Path(f"import-chunks/backups-{idx:03d}.sql").write_text("".join(chunk))
+          account_cols=["owner","data","version","backup_owner","transfer_id"]
+          account_sql="INSERT INTO credit_accounts ("+",".join(account_cols)+") SELECT "+",".join(q(a[c]) for c in account_cols)+" WHERE NOT EXISTS (SELECT 1 FROM credit_accounts);\n"
+          pathlib.Path("import-chunks/account.sql").write_text(account_sql)
+          pathlib.Path("wallet-copy-manifest.txt").write_text(
+              "source=credit-control-test-db\ntarget=credit-control-db\n"+
+              f"version={a['version']}\n"+
+              "".join(f"{k}={v}\n" for k,v in counts.items())+
+              f"internal_backups={len(backups)}\n"+
+              f"account_json_sha256={hashlib.sha256(a['data'].encode()).hexdigest()}\n"
+          )
+          print("Origem validada:", counts, "versão", a["version"], "backups", len(backups))
+          PY
+
+      - name: Copiar backups internos para produção
+        shell: bash
+        run: |
+          set -euo pipefail
+          for file in import-chunks/backups-*.sql; do
+            test -f "$file" || continue
+            wrangler d1 execute "$TARGET_NAME" --remote --yes --file="$file"
+          done
+
+      - name: Gravar carteira por último
+        shell: bash
+        run: |
+          set -euo pipefail
+          wrangler d1 execute "$TARGET_NAME" --remote --yes --file=import-chunks/account.sql
+
+      - name: Conferir resultado em produção
+        shell: bash
+        run: |
+          set -euo pipefail
+          wrangler d1 execute "$TARGET_NAME" --remote --json --command "SELECT version, json_valid(data) AS json_valid, json_array_length(data,'$.clients') AS clients, json_array_length(data,'$.loans') AS loans, json_array_length(data,'$.agreements') AS agreements, json_array_length(data,'$.payments') AS payments, json_array_length(data,'$.audit') AS audit_events, (SELECT COUNT(*) FROM credit_account_backups WHERE owner=credit_accounts.owner AND valid=1) AS valid_backups FROM credit_accounts;" > target-verification.json
+          jq -e '[.. | objects | select(has("version") and has("clients") and has("loans") and has("agreements") and has("payments") and has("audit_events") and has("valid_backups"))] | last | (.json_valid == 1 and .clients == 78 and .loans == 107 and .agreements == 27 and .payments == 376 and .audit_events == 224 and .valid_backups == 50)' target-verification.json >/dev/null
+          echo "Carteira e 50 backups internos conferidos em produção."
+
+      - name: Publicar manifesto da cópia
+        uses: actions/upload-artifact@v4
+        with:
+          name: credit-control-production-copy-manifest
+          path: |
+            wallet-copy-manifest.txt
+            target-verification.json
+          if-no-files-found: error
+          retention-days: 30
